@@ -14,7 +14,7 @@ Rocky Linux 10.2
 $ sudo dnf install epel-release
 $ sudo dnf config-manager --set-enabled crb
 $ sudo dnf groupinstall "Development Tools"
-$ sudo dnf install cmake openssl-devel boost-devel python3-devel libuuid-devel
+$ sudo dnf install cmake openssl-devel python3-devel libuuid-devel
 ```
 
 ### 2. Build and Install gRPC

@@ -778,8 +778,12 @@ AC_CONFIG_FILES(
 	app/dbmgr/test/Makefile
 	app/grpc_broker/Makefile
 	app/grpc_broker/test/Makefile
-	app/req_invoker/Makefile
-	app/req_invoker/test/Makefile
+	app/qc_invoker/Makefile
+	app/qc_invoker/test/Makefile
+	app/sched_service/Makefile
+	app/sched_service/test/Makefile
+	app/job_exec_mgr/Makefile
+	app/job_exec_mgr/test/Makefile
 	app/job_sched/Makefile
 	app/job_sched/test/Makefile
 	app/rpc/Makefile
@@ -808,7 +812,7 @@ m4_foreach_w(
 
 CONFIG_EXECS(
 	mk/ut-init.sh
-	mk/genutdriver.sh
+	mk/genutrunner.sh
 	mk/changename
 )
 

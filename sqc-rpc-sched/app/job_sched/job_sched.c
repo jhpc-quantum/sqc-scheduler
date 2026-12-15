@@ -4,12 +4,13 @@
 #include "sqc_rpc_sched_conv_enums.h"
 #include "sqc_rpc_sched_util.h"
 #include "dbmgr.h"
-#include "req_invoker.h"
+#include "job_exec_mgr.h"
 
 #include "job_sched.h"
 #include "job_sched_scheduling_algo.h"
 
 #define DEFAULT_EXEX_TIME_ESTIMATE_MSEC 1000
+#define JOB_SCHED_WAIT_SLOT_TIMEOUT (100LL * 1000LL * 1000LL)
 
 typedef struct job_sched_thread_record {
   struct sqc_thread_record thd_;
@@ -26,6 +27,46 @@ typedef job_sched_thread_record *job_sched_thread_t;
 
 static job_sched_thread_t s_mthd = NULL;
 static bool s_mod_inited = false;
+
+/* Requeue preempted jobs, then start the next job, or preempt for a high priority job if no slot is free */
+static void
+s_job_sched_dispatch(void) {
+  dbmgr_job_info_t ji_ptr = NULL;
+  sqc_result_t rc;
+
+  // Before starting a job, so that a preempted job is selected again in its order
+  while (job_exec_mgr_get_preempted_job(&ji_ptr) == SQC_RESULT_OK) {
+    rc = job_sched_scheduling_algo_requeue(ji_ptr);
+    if (rc != SQC_RESULT_OK) {
+      // The job stays queued in the DB and is restored at the next start
+      sqc_msg_warning("Preempted job was not requeued: %s\n", sqc_error_get_string(rc));
+    }
+  }
+
+  rc = job_exec_mgr_wait_slot(JOB_SCHED_WAIT_SLOT_TIMEOUT);
+  if (rc == SQC_RESULT_TIMEDOUT) {
+    if (job_sched_scheduling_algo_has_queued(SQC_RPC_SCHED_HIGH_PRIORITY_MIN) == true &&
+        job_exec_mgr_preempt_jobs(SQC_RPC_SCHED_HIGH_PRIORITY_MIN) == SQC_RESULT_OK) {
+      // UNSUPPORTED (disabled for the QC) and NOT_FOUND (nothing to preempt) are not logged
+      sqc_msg_info("Preemption requested for a high priority job: below_priority=%u\n",
+                   SQC_RPC_SCHED_HIGH_PRIORITY_MIN);
+    }
+    return;
+  }
+  if (rc != SQC_RESULT_OK) {
+    return;
+  }
+
+  if (job_sched_scheduling_algo_select_next(0, &ji_ptr) != SQC_RESULT_OK) {
+    return;
+  }
+
+  rc = job_exec_mgr_start_job(ji_ptr);
+  if (rc != SQC_RESULT_OK) {
+    // The job stays queued in the DB and is restored at the next start
+    sqc_msg_warning("Job was not started: %s\n", sqc_error_get_string(rc));
+  }
+}
 
 /*
  * module thread methods
@@ -130,8 +171,7 @@ s_job_sched_thd_main(const sqc_thread_t *tptr, void *arg) {
     do {
       sqc_msg_debug(100, "looping...\n");
 
-      // Error handling is performed by the caller, so no action is taken here.
-      (void)job_sched_scheduling_algo_dispatch();
+      s_job_sched_dispatch();
 
       /*
        * Create an explicit cancalation point since this loop has
@@ -143,19 +183,9 @@ s_job_sched_thd_main(const sqc_thread_t *tptr, void *arg) {
 
     /*
      * Reaching here means someone called a shutdown request.
+     * The running jobs are waited for by job_exec_mgr.
      */
-    if (mt->shutdown_level_ == SHUTDOWN_GRACEFULLY) {
-      /*
-       * This is just emulating/mimicking a graceful shutdown by
-       * sleep().  Don't do this on actual modules.
-       */
-      sqc_msg_debug(5, "mimicking gracefull shutdown...\n");
-      sleep(5);
-      sqc_msg_debug(5, "mimicking gracefull shutdown done.\n");
-      ret = SQC_RESULT_OK;
-    } else {
-      ret = 1LL;
-    }
+    ret = SQC_RESULT_OK;
   }
 
   return ret;

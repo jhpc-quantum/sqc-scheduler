@@ -17,7 +17,7 @@ supported authentication methods.
 * [Install and Configure SQC Scheduler(Client)](docs/INSTALL_CLIENT.md)
 
 One running process of the SQC scheduler can handle multiple combinations
-of an RPC protocol and an authentication method listed above.
+of an RPC protocol and an authentication method described in the guides above.
 However, other combinations (e.g. gRPC with mutual TLS authentication)
 are not supported.
 

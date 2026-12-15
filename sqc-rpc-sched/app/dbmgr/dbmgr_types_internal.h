@@ -114,5 +114,21 @@ typedef struct dbmgr_weight_info_record {
   sqc_chrono_t update_time;
 } dbmgr_weight_info_record;
 
+typedef struct dbmgr_backend_info_record {
+  sqc_rwlock_t rwlck_;
+
+  sqc_rpc_sched_qc_type_t qc_type;
+
+  sqc_rpc_sched_backend_info_kind_t kind;
+
+  char info[SQC_RPC_SCHED_BACKEND_INFO_MAX_SIZE + 1];
+  size_t info_len;
+
+  sqc_chrono_t fetched_time;
+
+  sqc_chrono_t created_time;
+  sqc_chrono_t update_time;
+} dbmgr_backend_info_record;
+
 __END_DECLS
 

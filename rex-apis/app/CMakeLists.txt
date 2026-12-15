@@ -1,42 +1,6 @@
 # sources
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
-set(RQC_APP_SOURCE_FILES
-    rqc_app.c
-)
-add_executable(rqc-app ${RQC_APP_SOURCE_FILES})
-target_include_directories(rqc-app PRIVATE
-                           ${PROJECT_INCLUDE_DIR}
-)
-target_link_libraries(rqc-app PRIVATE
-                      cpprestsdk::cpprest
-                      rexapis
-)
-
-set(IBMQ_APP_SOURCE_FILES
-    ibmq_app.c
-)
-add_executable(ibmq-app ${IBMQ_APP_SOURCE_FILES})
-target_include_directories(ibmq-app PRIVATE
-                           ${PROJECT_INCLUDE_DIR}
-)
-target_link_libraries(ibmq-app PRIVATE
-                      cpprestsdk::cpprest
-                      rexapis
-)
-
-set(SLURM_CAL_APP_SOURCE_FILES
-    slurm_cal_app.c
-)
-add_executable(slurm-cal-app ${SLURM_CAL_APP_SOURCE_FILES})
-target_include_directories(slurm-cal-app PRIVATE
-                           ${PROJECT_INCLUDE_DIR}
-)
-target_link_libraries(slurm-cal-app PRIVATE
-                      cpprestsdk::cpprest
-                      rexapis
-)
-
 set(SLURM_APP_SOURCE_FILES
     slurm_app.c
 )
@@ -45,7 +9,6 @@ target_include_directories(slurm-app PRIVATE
                            ${PROJECT_INCLUDE_DIR}
 )
 target_link_libraries(slurm-app PRIVATE
-                      cpprestsdk::cpprest
                       rexapis
 )
 
@@ -57,7 +20,19 @@ target_include_directories(oqtopus-app PRIVATE
                            ${PROJECT_INCLUDE_DIR}
 )
 target_link_libraries(oqtopus-app PRIVATE
-                      cpprestsdk::cpprest
                       rexapis
 )
 
+# IBM DACC is available only when built with REXAPIS_WITH_IBM_DACC
+if(REXAPIS_WITH_IBM_DACC)
+  set(IBMDACC_APP_SOURCE_FILES
+      ibmdacc_app.c
+  )
+  add_executable(ibmdacc-app ${IBMDACC_APP_SOURCE_FILES})
+  target_include_directories(ibmdacc-app PRIVATE
+                             ${PROJECT_INCLUDE_DIR}
+  )
+  target_link_libraries(ibmdacc-app PRIVATE
+                        rexapis
+  )
+endif()

@@ -154,6 +154,8 @@ s_handle_job_status(const char* token, const char* job_id, int32_t* status, char
     sqc_auth::Jwt jwt = sqc_auth::Jwt(token);
     sub = jwt.sub();
     if (!s_authenticate(jwt, reply_msg)) {
+      free(*reply_msg);
+      *reply_msg = nullptr;
       s_create_message_text(reply_msg, "Authentication failed: user=%s", sub.c_str());
       msg_error_with_prefix(log_prefix, *reply_msg);
       return RESULT_AUTHENTICATION_ERROR;
@@ -226,6 +228,8 @@ s_handle_cancel_job(const char* token, const char* job_id, char** reply_msg) {
     sqc_auth::Jwt jwt = sqc_auth::Jwt(token);
     sub = jwt.sub();
     if (!s_authenticate(jwt, reply_msg)) {
+      free(*reply_msg);
+      *reply_msg = nullptr;
       s_create_message_text(reply_msg, "Authentication failed: user=%s", sub.c_str());
       msg_error_with_prefix(log_prefix, *reply_msg);
       return RESULT_AUTHENTICATION_ERROR;
@@ -261,6 +265,8 @@ s_handle_delete_job(const char* token, const char* job_id, char** reply_msg) {
     sqc_auth::Jwt jwt = sqc_auth::Jwt(token);
     sub = jwt.sub();
     if (!s_authenticate(jwt, reply_msg)) {
+      free(*reply_msg);
+      *reply_msg = nullptr;
       s_create_message_text(reply_msg, "Authentication failed: user=%s", sub.c_str());
       msg_error_with_prefix(log_prefix, *reply_msg);
       return RESULT_AUTHENTICATION_ERROR;
@@ -297,6 +303,8 @@ s_handle_job_list(const char* token, grpc_job_info_t*** info, size_t* n_jobs, ch
     sqc_auth::Jwt jwt = sqc_auth::Jwt(token);
     sub = jwt.sub();
     if (!s_authenticate(jwt, reply_msg)) {
+      free(*reply_msg);
+      *reply_msg = nullptr;
       s_create_message_text(reply_msg, "Authentication failed: user=%s", sub.c_str());
       msg_error_with_prefix(log_prefix, *reply_msg);
       return RESULT_AUTHENTICATION_ERROR;
@@ -335,6 +343,8 @@ s_handle_adm_del_jobs(const char* token, const char* user_id, int64_t from_time,
     sqc_auth::Jwt jwt = sqc_auth::Jwt(token);
     sub = jwt.sub();
     if (!s_authenticate(jwt, reply_msg)) {
+      free(*reply_msg);
+      *reply_msg = nullptr;
       s_create_message_text(reply_msg, "Authentication failed: user=%s", sub.c_str());
       msg_error_with_prefix(log_prefix, *reply_msg);
       return RESULT_AUTHENTICATION_ERROR;
@@ -370,6 +380,8 @@ s_handle_adm_add_user(const char* token, const char* user_id, char** reply_msg) 
     sqc_auth::Jwt jwt = sqc_auth::Jwt(token);
     sub = jwt.sub();
     if (!s_authenticate(jwt, reply_msg)) {
+      free(*reply_msg);
+      *reply_msg = nullptr;
       s_create_message_text(reply_msg, "Authentication failed: user=%s", sub.c_str());
       msg_error_with_prefix(log_prefix, *reply_msg);
       return RESULT_AUTHENTICATION_ERROR;
@@ -406,6 +418,8 @@ s_handle_adm_set_user_status(const char* token, const char* user_id, bool enable
     sqc_auth::Jwt jwt = sqc_auth::Jwt(token);
     sub = jwt.sub();
     if (!s_authenticate(jwt, reply_msg)) {
+      free(*reply_msg);
+      *reply_msg = nullptr;
       s_create_message_text(reply_msg, "Authentication failed: user=%s", sub.c_str());
       msg_error_with_prefix(log_prefix, *reply_msg);
       return RESULT_AUTHENTICATION_ERROR;
@@ -443,6 +457,8 @@ s_handle_adm_set_group_exec_time_limit(const char* token, const char* group_id, 
     sqc_auth::Jwt jwt = sqc_auth::Jwt(token);
     sub = jwt.sub();
     if (!s_authenticate(jwt, reply_msg)) {
+      free(*reply_msg);
+      *reply_msg = nullptr;
       s_create_message_text(reply_msg, "Authentication failed: user=%s", sub.c_str());
       msg_error_with_prefix(log_prefix, *reply_msg);
       return RESULT_AUTHENTICATION_ERROR;
@@ -480,6 +496,8 @@ s_handle_adm_set_user_group_status(const char* token, const char* user_id, const
     sqc_auth::Jwt jwt = sqc_auth::Jwt(token);
     sub = jwt.sub();
     if (!s_authenticate(jwt, reply_msg)) {
+      free(*reply_msg);
+      *reply_msg = nullptr;
       s_create_message_text(reply_msg, "Authentication failed: user=%s", sub.c_str());
       msg_error_with_prefix(log_prefix, *reply_msg);
       return RESULT_AUTHENTICATION_ERROR;

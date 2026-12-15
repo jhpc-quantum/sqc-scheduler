@@ -1,3 +1,4 @@
+#include <sched.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -8,6 +9,11 @@
 #include "dbmgr_job_info.c"
 
 #include "dbmgr_db_common.c"
+
+#define S_CONCURRENT_THREAD_NUM 4
+#define S_CONCURRENT_LOOP_NUM 50
+#define S_CREATE_LOOP_NUM 20
+#define S_FIND_JOB_NUM 10
 
 void setUp(void) {
   remove_db_files("setUp - job_info");
@@ -54,7 +60,7 @@ void test_s_dbmgr_job_info_record_freeup(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -102,7 +108,7 @@ void test_s_dbmgr_job_info_record_create_destroy(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const size_t remark_len = strlen(remark);
@@ -153,7 +159,7 @@ void test_s_dbmgr_job_info_record_add_delete(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -220,7 +226,7 @@ void test_dbmgr_ji_create_delete_job(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -266,7 +272,7 @@ void test_dbmgr_ji_job_exists(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -338,7 +344,7 @@ void test_dbmgr_ji_is_deletable(void) {
     for (size_t i = 0; i < target_data_size; i++) {
       rc = dbmgr_ji_create_job(user_id, group_id, 5,
                                "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "test-remark-data", "test-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -438,7 +444,7 @@ void test_dbmgr_ji_job_find(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -531,7 +537,7 @@ void test_dbmgr_ji_job_find_by_user_id(void) {
     for (size_t i = 0; i < target_data_size; i++) {
       rc = dbmgr_ji_create_job(target_user_id, group_id, 5,
                                "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "test-remark-data", "test-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -543,7 +549,7 @@ void test_dbmgr_ji_job_find_by_user_id(void) {
     for (size_t i = 0; i < other_data_size; i++) {
       rc = dbmgr_ji_create_job(other_user_id, group_id, 1,
                                "other-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 50000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "other-remark-data", "other-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -636,7 +642,7 @@ void test_dbmgr_ji_job_find_by_job_status(void) {
     for (size_t i = 0; i < target_data_size; i++) {
       rc = dbmgr_ji_create_job(user_id, group_id, 5,
                                "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "test-remark-data", "test-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -651,7 +657,7 @@ void test_dbmgr_ji_job_find_by_job_status(void) {
     for (size_t i = 0; i < other_data_size; i++) {
       rc = dbmgr_ji_create_job(user_id, group_id, 1,
                                "other-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 50000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "other-remark-data", "other-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -806,7 +812,7 @@ void test_dbmgr_ji_job_find_by_created_time(void) {
     for (size_t i = 0; i < target_data_size; i++) {
       rc = dbmgr_ji_create_job(user_id, group_id, 5,
                                "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "test-remark-data", "test-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -825,7 +831,7 @@ void test_dbmgr_ji_job_find_by_created_time(void) {
     for (size_t i = 0; i < other_data_size; i++) {
       rc = dbmgr_ji_create_job(other_user_id, group_id, 1,
                                "other-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 50000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "other-remark-data", "other-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -921,7 +927,7 @@ void test_dbmgr_ji_job_find_by_delete_target(void) {
     for (size_t i = 0; i < target_data_size; i++) {
       rc = dbmgr_ji_create_job(target_user_id, group_id, 5,
                                "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "test-remark-data", "test-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -954,7 +960,7 @@ void test_dbmgr_ji_job_find_by_delete_target(void) {
     for (size_t i = 0; i < other_data_size; i++) {
       rc = dbmgr_ji_create_job(other_user_id, group_id, 1,
                                "other-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 50000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "other-remark-data", "other-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -1080,7 +1086,7 @@ void test_dbmgr_ji_job_find_by_delete_target_all(void) {
     for (size_t i = 0; i < target_data_size; i++) {
       rc = dbmgr_ji_create_job(target_user_id_arr[i], group_id, 5,
                                "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, target_base_shots + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "test-remark-data", "test-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -1113,7 +1119,7 @@ void test_dbmgr_ji_job_find_by_delete_target_all(void) {
     for (size_t i = 0; i < other_data_size; i++) {
       rc = dbmgr_ji_create_job(other_user_id, group_id, 1,
                                "other-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, other_shots + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "other-remark-data", "other-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -1204,7 +1210,7 @@ void test_dbmgr_ji_get_job_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1266,7 +1272,7 @@ void test_dbmgr_ji_get_user_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1324,7 +1330,7 @@ void test_dbmgr_ji_get_user_id_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1378,7 +1384,7 @@ void test_dbmgr_ji_get_group_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1436,7 +1442,7 @@ void test_dbmgr_ji_get_group_id_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1490,7 +1496,7 @@ void test_dbmgr_ji_get_priority(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1544,7 +1550,7 @@ void test_dbmgr_ji_set_get_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1671,7 +1677,7 @@ void test_dbmgr_ji_set_get_status_cancelled(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1758,7 +1764,7 @@ void test_dbmgr_ji_set_get_status_error(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1830,7 +1836,7 @@ void test_dbmgr_ji_set_get_status_cancelled_from_queued_running(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -1929,7 +1935,7 @@ void test_dbmgr_ji_set_get_status_error_from_queued_running(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2021,6 +2027,113 @@ void test_dbmgr_ji_set_get_status_error_from_queued_running(void) {
 }
 
 
+/* Create a running job with a qc_job_id and an exec time */
+static dbmgr_job_info_t
+s_create_running_job(void) {
+  dbmgr_job_info_t ji_ptr = NULL;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
+                    dbmgr_ji_create_job("test-user", "test-group", 5,
+                                        "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                                        "test-remark-data", "test-user_token-data", &ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_running(ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_set_qc_job_id(ji_ptr, "test-qc-job-id"));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_set_exec_time_msec(ji_ptr, 1234));
+
+  return ji_ptr;
+}
+
+/* RUNNING -> PREEMPTING keeps qc_job_id; PREEMPTING -> QUEUED clears the run (memory and DB) */
+void test_dbmgr_ji_set_get_status_preempting_requeued(void) {
+  dbmgr_job_info_t ji_ptr = NULL;
+  dbmgr_job_info_t db_ji_ptr = NULL;
+  sqc_chrono_t queued_time = 0;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_job_info_initialize());
+
+  ji_ptr = s_create_running_job();
+  queued_time = ji_ptr->queued_time;
+
+  // running -> preempting
+  {
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_preempting(ji_ptr));
+    TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_PREEMPTING, ji_ptr->status);
+    TEST_ASSERT_EQUAL_STRING("test-qc-job-id", ji_ptr->qc_job_id);
+    TEST_ASSERT_GREATER_THAN(0, ji_ptr->running_time);
+
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_db_job_info_select(ji_ptr->job_id, &db_ji_ptr));
+    TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_PREEMPTING, db_ji_ptr->status);
+    TEST_ASSERT_EQUAL_STRING("test-qc-job-id", db_ji_ptr->qc_job_id);
+    TEST_ASSERT_EQUAL_INT64(ji_ptr->update_time, db_ji_ptr->update_time);
+    s_dbmgr_job_info_record_destroy(db_ji_ptr);
+    db_ji_ptr = NULL;
+  }
+
+  // preempting -> queued
+  {
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptr));
+    TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, ji_ptr->status);
+    TEST_ASSERT_EQUAL_STRING("", ji_ptr->qc_job_id);
+    TEST_ASSERT_EQUAL(0, ji_ptr->qc_job_id_len);
+    TEST_ASSERT_EQUAL(0, ji_ptr->exec_time_msec);
+    TEST_ASSERT_EQUAL_INT64(0, ji_ptr->running_time);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT64(queued_time, ji_ptr->queued_time);
+    TEST_ASSERT_EQUAL_INT64(ji_ptr->queued_time, ji_ptr->update_time);
+    TEST_ASSERT_EQUAL(5, ji_ptr->priority);
+
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_db_job_info_select(ji_ptr->job_id, &db_ji_ptr));
+    TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, db_ji_ptr->status);
+    TEST_ASSERT_EQUAL_STRING("", db_ji_ptr->qc_job_id);
+    TEST_ASSERT_EQUAL(0, db_ji_ptr->exec_time_msec);
+    TEST_ASSERT_EQUAL_INT64(0, db_ji_ptr->running_time);
+    TEST_ASSERT_EQUAL_INT64(ji_ptr->queued_time, db_ji_ptr->queued_time);
+    s_dbmgr_job_info_record_destroy(db_ji_ptr);
+    db_ji_ptr = NULL;
+  }
+
+  // the requeued job can run again
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_running(ji_ptr));
+
+  s_dbmgr_job_info_finalize();
+  s_dbmgr_db_finalize();
+}
+
+/* PREEMPTING -> DONE, CANCELLED, ERROR and DELETED are allowed */
+void test_dbmgr_ji_set_get_status_from_preempting(void) {
+  sqc_result_t (*setters[])(const dbmgr_job_info_t) = {
+    dbmgr_set_job_status_done,
+    dbmgr_set_job_status_cancelled,
+    dbmgr_set_job_status_error,
+    dbmgr_set_job_status_deleted,
+  };
+  const sqc_rpc_sched_job_status_t expected[] = {
+    SQC_RPC_SCHED_JOB_STATUS_DONE,
+    SQC_RPC_SCHED_JOB_STATUS_CANCELLED,
+    SQC_RPC_SCHED_JOB_STATUS_ERROR,
+    SQC_RPC_SCHED_JOB_STATUS_DELETED,
+  };
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_job_info_initialize());
+
+  for (size_t i = 0; i < sizeof(setters) / sizeof(setters[0]); i++) {
+    dbmgr_job_info_t ji_ptr = s_create_running_job();
+
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_preempting(ji_ptr));
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, setters[i](ji_ptr));
+    TEST_ASSERT_EQUAL(expected[i], ji_ptr->status);
+    // Not requeued: qc_job_id is kept
+    TEST_ASSERT_EQUAL_STRING("test-qc-job-id", ji_ptr->qc_job_id);
+  }
+
+  s_dbmgr_job_info_finalize();
+  s_dbmgr_db_finalize();
+}
+
 void test_dbmgr_ji_set_get_qc_job_id(void) {
   sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
   const char *user_id = "test-user";
@@ -2031,7 +2144,7 @@ void test_dbmgr_ji_set_get_qc_job_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2096,7 +2209,7 @@ void test_dbmgr_ji_get_qprogram(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2154,7 +2267,7 @@ void test_dbmgr_ji_get_qprogram_len(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2208,7 +2321,7 @@ void test_dbmgr_ji_get_circuit_fmt(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2262,7 +2375,7 @@ void test_dbmgr_ji_get_shots(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2316,7 +2429,7 @@ void test_dbmgr_ji_get_qc_type(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2370,7 +2483,7 @@ void test_dbmgr_ji_get_transpiler(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2424,7 +2537,7 @@ void test_dbmgr_ji_get_remark(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2481,7 +2594,7 @@ void test_dbmgr_ji_get_remark_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2536,7 +2649,7 @@ void test_dbmgr_ji_set_get_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *result = "test-result-data";
@@ -2637,7 +2750,7 @@ void test_dbmgr_ji_get_user_token(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2694,7 +2807,7 @@ void test_dbmgr_ji_get_user_token_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2749,7 +2862,7 @@ void test_dbmgr_ji_set_get_exec_time_estimate_msec(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2811,7 +2924,7 @@ void test_dbmgr_ji_set_get_exec_time_msec(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2873,7 +2986,7 @@ void test_dbmgr_ji_get_created_time(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -2928,7 +3041,7 @@ void test_dbmgr_ji_get_update_time(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -3005,7 +3118,7 @@ void test_dbmgr_ji_job_arr_sort_by_created_time(void) {
     for (size_t i = 0; i < data_size; i++) {
       rc = dbmgr_ji_create_job(user_id, group_id, 5,
                                "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000 + i,
-                               SQC_RPC_SCHED_QC_TYPE_RQC_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                               SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                "test-remark-data", "test-user_token-data", &ji_ptr);
       TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
 
@@ -3133,7 +3246,7 @@ void test_dbmgr_ji_clear_job_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -3235,6 +3348,237 @@ void test_dbmgr_ji_clear_job_result(void) {
   TEST_ASSERT_NULL(sqc_rpc_sched_db);
 }
 
+typedef struct {
+  dbmgr_job_info_t ji_ptr;
+  uint64_t value;
+  char text[32];
+  sqc_result_t rc;
+} s_concurrent_arg_t;
+
+/* Create a job and move it to DONE */
+static dbmgr_job_info_t
+s_create_done_job(void) {
+  dbmgr_job_info_t ji_ptr = NULL;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
+                    dbmgr_ji_create_job("test-user", "test-group", 5,
+                                        "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                                        "test-remark-data", "test-user_token-data", &ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_running(ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_done(ji_ptr));
+
+  return ji_ptr;
+}
+
+/* Repeat the setters with thread-specific values */
+static void *
+s_concurrent_setters(void *arg) {
+  s_concurrent_arg_t *a = (s_concurrent_arg_t *)arg;
+
+  for (int i = 0; i < S_CONCURRENT_LOOP_NUM; i++) {
+    (void)dbmgr_ji_set_qc_job_id(a->ji_ptr, a->text);
+    (void)dbmgr_ji_set_result(a->ji_ptr, a->text, strlen(a->text));
+    (void)dbmgr_ji_set_exec_time_estimate_msec(a->ji_ptr, a->value);
+    (void)dbmgr_ji_set_exec_time_msec(a->ji_ptr, a->value);
+  }
+
+  return NULL;
+}
+
+/* Repeat set_result */
+static void *
+s_concurrent_set_result(void *arg) {
+  s_concurrent_arg_t *a = (s_concurrent_arg_t *)arg;
+
+  for (int i = 0; i < S_CONCURRENT_LOOP_NUM; i++) {
+    (void)dbmgr_ji_set_result(a->ji_ptr, a->text, strlen(a->text));
+  }
+
+  return NULL;
+}
+
+/* Clear the result once and keep the return code */
+static void *
+s_concurrent_clear_result(void *arg) {
+  s_concurrent_arg_t *a = (s_concurrent_arg_t *)arg;
+
+  a->rc = dbmgr_ji_clear_job_result(a->ji_ptr);
+
+  return NULL;
+}
+
+/* Run fns[i] on thread i and join them */
+static void
+s_run_concurrent(void *(*fns[])(void *), s_concurrent_arg_t args[], int n) {
+  pthread_t thds[S_CONCURRENT_THREAD_NUM];
+
+  TEST_ASSERT_TRUE(n <= S_CONCURRENT_THREAD_NUM);
+  for (int i = 0; i < n; i++) {
+    TEST_ASSERT_EQUAL(0, pthread_create(&thds[i], NULL, fns[i], &args[i]));
+  }
+  for (int i = 0; i < n; i++) {
+    TEST_ASSERT_EQUAL(0, pthread_join(thds[i], NULL));
+  }
+}
+
+void test_dbmgr_ji_setters_concurrent(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  dbmgr_job_info_t ji_ptr = NULL;
+  dbmgr_job_info_t db_ji_ptr = NULL;
+  void *(*fns[S_CONCURRENT_THREAD_NUM])(void *);
+  s_concurrent_arg_t args[S_CONCURRENT_THREAD_NUM];
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = s_dbmgr_job_info_initialize();
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  ji_ptr = s_create_done_job();
+
+  // run the setters from multiple threads
+  for (int i = 0; i < S_CONCURRENT_THREAD_NUM; i++) {
+    fns[i] = s_concurrent_setters;
+    args[i].ji_ptr = ji_ptr;
+    args[i].value = 1000 + (uint64_t)i;
+    snprintf(args[i].text, sizeof(args[i].text), "thread-%d", i);
+  }
+  s_run_concurrent(fns, args, S_CONCURRENT_THREAD_NUM);
+
+  // memory and DB hold the same final values
+  {
+    rc = s_dbmgr_db_job_info_select(ji_ptr->job_id, &db_ji_ptr);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL_STRING(ji_ptr->qc_job_id, db_ji_ptr->qc_job_id);
+    TEST_ASSERT_EQUAL_STRING(ji_ptr->result, db_ji_ptr->result);
+    TEST_ASSERT_EQUAL_UINT64(ji_ptr->exec_time_estimate_msec, db_ji_ptr->exec_time_estimate_msec);
+    TEST_ASSERT_EQUAL_UINT64(ji_ptr->exec_time_msec, db_ji_ptr->exec_time_msec);
+    TEST_ASSERT_EQUAL_INT64(ji_ptr->update_time, db_ji_ptr->update_time);
+    s_dbmgr_job_info_record_destroy(db_ji_ptr);
+  }
+
+  // delete job
+  {
+    rc = dbmgr_ji_delete_job(ji_ptr->job_id);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // finalize
+  s_dbmgr_job_info_finalize();
+
+  s_dbmgr_db_finalize();
+  TEST_ASSERT_NULL(sqc_rpc_sched_db);
+}
+
+void test_dbmgr_ji_set_result_clear_result_concurrent(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  dbmgr_job_info_t ji_ptr = NULL;
+  dbmgr_job_info_t db_ji_ptr = NULL;
+  void *(*fns[2])(void *) = { s_concurrent_set_result, s_concurrent_clear_result };
+  s_concurrent_arg_t args[2];
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = s_dbmgr_job_info_initialize();
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  ji_ptr = s_create_done_job();
+
+  // save results while clearing them
+  for (int i = 0; i < 2; i++) {
+    args[i].ji_ptr = ji_ptr;
+    args[i].value = 0;
+    snprintf(args[i].text, sizeof(args[i].text), "result-%d", i);
+  }
+  s_run_concurrent(fns, args, 2);
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, args[1].rc);
+
+  // memory and DB hold the same final values
+  {
+    rc = s_dbmgr_db_job_info_select(ji_ptr->job_id, &db_ji_ptr);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_DELETED, ji_ptr->status);
+    TEST_ASSERT_EQUAL(ji_ptr->status, db_ji_ptr->status);
+    TEST_ASSERT_EQUAL_STRING(ji_ptr->result, db_ji_ptr->result);
+    TEST_ASSERT_EQUAL_INT64(ji_ptr->update_time, db_ji_ptr->update_time);
+    s_dbmgr_job_info_record_destroy(db_ji_ptr);
+  }
+
+  // delete job
+  {
+    rc = dbmgr_ji_delete_job(ji_ptr->job_id);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // finalize
+  s_dbmgr_job_info_finalize();
+
+  s_dbmgr_db_finalize();
+  TEST_ASSERT_NULL(sqc_rpc_sched_db);
+}
+
+void test_dbmgr_ji_clear_job_result_concurrent(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  dbmgr_job_info_t ji_ptr = NULL;
+  void *(*fns[S_CONCURRENT_THREAD_NUM])(void *);
+  s_concurrent_arg_t args[S_CONCURRENT_THREAD_NUM];
+  int ok_count = 0;
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = s_dbmgr_job_info_initialize();
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  ji_ptr = s_create_done_job();
+
+  // clear the same job from multiple threads
+  for (int i = 0; i < S_CONCURRENT_THREAD_NUM; i++) {
+    fns[i] = s_concurrent_clear_result;
+    args[i].ji_ptr = ji_ptr;
+    args[i].rc = SQC_RESULT_ANY_FAILURES;
+  }
+  s_run_concurrent(fns, args, S_CONCURRENT_THREAD_NUM);
+
+  // only one thread performs the transition
+  for (int i = 0; i < S_CONCURRENT_THREAD_NUM; i++) {
+    if (args[i].rc == SQC_RESULT_OK) {
+      ok_count++;
+    } else {
+      TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_STATE_TRANSITION, args[i].rc);
+    }
+  }
+  TEST_ASSERT_EQUAL(1, ok_count);
+
+  // delete job
+  {
+    rc = dbmgr_ji_delete_job(ji_ptr->job_id);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // finalize
+  s_dbmgr_job_info_finalize();
+
+  s_dbmgr_db_finalize();
+  TEST_ASSERT_NULL(sqc_rpc_sched_db);
+}
+
 void test_dbmgr_ji_clear_job_arr_result(void) {
   sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
   const char *user_id = "test-user";
@@ -3243,7 +3587,7 @@ void test_dbmgr_ji_clear_job_arr_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -3385,7 +3729,7 @@ void test_negative_s_dbmgr_job_info_record_create(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -3473,7 +3817,7 @@ void test_negative_s_dbmgr_job_info_record_add(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -3531,7 +3875,7 @@ void test_negative_s_dbmgr_job_info_record_delete(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -3589,7 +3933,7 @@ void test_negative_s_dbmgr_job_info_record_find(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -3671,7 +4015,7 @@ void test_negative_dbmgr_ji_create_job(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -3842,7 +4186,7 @@ void test_negative_dbmgr_ji_job_find(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4099,7 +4443,7 @@ void test_negative_dbmgr_ji_get_job_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4142,7 +4486,7 @@ void test_negative_dbmgr_ji_get_job_id_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4185,7 +4529,7 @@ void test_negative_dbmgr_ji_get_user_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4228,7 +4572,7 @@ void test_negative_dbmgr_ji_get_user_id_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4271,7 +4615,7 @@ void test_negative_dbmgr_ji_get_group_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4314,7 +4658,7 @@ void test_negative_dbmgr_ji_get_group_id_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4357,7 +4701,7 @@ void test_negative_dbmgr_ji_get_priority(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4400,7 +4744,7 @@ void test_negative_dbmgr_set_job_status_queued(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4451,7 +4795,7 @@ void test_negative_dbmgr_set_job_status_running(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4494,6 +4838,48 @@ void test_negative_dbmgr_set_job_status_running(void) {
   }
 }
 
+void test_negative_dbmgr_set_job_status_preempting(void) {
+  dbmgr_job_info_t ji_ptr = NULL;
+  const sqc_rpc_sched_job_status_t invalid_from_status[] = {
+    SQC_RPC_SCHED_JOB_STATUS_UNKNOWN,
+    SQC_RPC_SCHED_JOB_STATUS_CREATED,
+    SQC_RPC_SCHED_JOB_STATUS_QUEUED,
+    SQC_RPC_SCHED_JOB_STATUS_DONE,
+    SQC_RPC_SCHED_JOB_STATUS_CANCELLED,
+    SQC_RPC_SCHED_JOB_STATUS_ERROR,
+    SQC_RPC_SCHED_JOB_STATUS_DELETED,
+    SQC_RPC_SCHED_JOB_STATUS_PREEMPTING
+  };
+  const size_t invalid_from_status_len = sizeof(invalid_from_status) / sizeof(invalid_from_status[0]);
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_ARGS, dbmgr_set_job_status_preempting(NULL));
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
+                    s_dbmgr_job_info_record_create("test-user", "test-group", 5,
+                                                   "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR,
+                                                   30000, SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                                   SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                                                   "test-remark-data", "test-user_token-data",
+                                                   &ji_ptr));
+
+  // invalid state transition (-> preempting)
+  for (size_t i = 0; i < invalid_from_status_len; i++) {
+    ji_ptr->status = invalid_from_status[i];
+    ji_ptr->update_time = 0;
+
+    TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_STATE_TRANSITION, dbmgr_set_job_status_preempting(ji_ptr));
+    TEST_ASSERT_EQUAL(invalid_from_status[i], ji_ptr->status);
+    TEST_ASSERT_EQUAL_INT64(0, ji_ptr->update_time);
+  }
+
+  // PREEMPTING -> RUNNING is not allowed either
+  ji_ptr->status = SQC_RPC_SCHED_JOB_STATUS_PREEMPTING;
+  TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_STATE_TRANSITION, dbmgr_set_job_status_running(ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_PREEMPTING, ji_ptr->status);
+
+  s_dbmgr_job_info_record_destroy(ji_ptr);
+}
+
 void test_negative_dbmgr_set_job_status_done(void) {
   sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
   const char *user_id = "test-user";
@@ -4502,7 +4888,7 @@ void test_negative_dbmgr_set_job_status_done(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4553,7 +4939,7 @@ void test_negative_dbmgr_set_job_status_cancelled(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4602,7 +4988,7 @@ void test_negative_dbmgr_set_job_status_error(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4651,7 +5037,7 @@ void test_negative_dbmgr_set_job_status_deleted(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4699,7 +5085,7 @@ void test_negative_dbmgr_ji_set_qc_job_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4746,7 +5132,7 @@ void test_negative_dbmgr_ji_get_qc_job_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4789,7 +5175,7 @@ void test_negative_dbmgr_ji_get_qc_job_id_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4832,7 +5218,7 @@ void test_negative_dbmgr_ji_get_qprogram(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4875,7 +5261,7 @@ void test_negative_dbmgr_ji_get_qprogram_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4918,7 +5304,7 @@ void test_negative_dbmgr_ji_get_circuit_fmt(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -4961,7 +5347,7 @@ void test_negative_dbmgr_ji_get_shots(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5004,7 +5390,7 @@ void test_negative_dbmgr_ji_get_qc_type(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5047,7 +5433,7 @@ void test_negative_dbmgr_ji_get_transpiler(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5090,7 +5476,7 @@ void test_negative_dbmgr_ji_get_remark(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5133,7 +5519,7 @@ void test_negative_dbmgr_ji_get_remark_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5176,7 +5562,7 @@ void test_negative_dbmgr_ji_set_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *result = "test-result-data";
@@ -5225,7 +5611,7 @@ void test_negative_dbmgr_ji_get_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5268,7 +5654,7 @@ void test_negative_dbmgr_ji_get_result_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5311,7 +5697,7 @@ void test_negative_dbmgr_ji_get_user_token(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5354,7 +5740,7 @@ void test_negative_dbmgr_ji_get_user_token_len(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5397,7 +5783,7 @@ void test_negative_dbmgr_ji_get_exec_time_estimate_msec(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5451,7 +5837,7 @@ void test_negative_dbmgr_ji_get_exec_time_msec(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5505,7 +5891,7 @@ void test_negative_dbmgr_ji_get_created_time(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5548,7 +5934,7 @@ void test_negative_dbmgr_ji_get_update_time(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5591,7 +5977,7 @@ void test_negative_dbmgr_ji_clear_job_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *user_token = "test-user_token-data";
@@ -5686,4 +6072,234 @@ void test_negative_dbmgr_ji_clear_job_arr_result(void) {
     rc = dbmgr_ji_clear_job_arr_result(ji_ptr_arr, 2);
     TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
   }
+}
+
+static pthread_mutex_t s_create_done_mtx = PTHREAD_MUTEX_INITIALIZER;
+static bool s_create_done = false;
+
+static void
+s_set_create_done(bool done) {
+  pthread_mutex_lock(&s_create_done_mtx);
+  s_create_done = done;
+  pthread_mutex_unlock(&s_create_done_mtx);
+}
+
+static bool
+s_is_create_done(void) {
+  bool done;
+
+  pthread_mutex_lock(&s_create_done_mtx);
+  done = s_create_done;
+  pthread_mutex_unlock(&s_create_done_mtx);
+
+  return done;
+}
+
+/* Update the job as soon as it becomes visible; give up if missing after create */
+static void *
+s_concurrent_find_and_set_job(void *arg) {
+  const char *user_id = (const char *)arg;
+  dbmgr_job_info_t *ji_ptr_arr = NULL;
+  size_t arr_len = 0;
+
+  for (;;) {
+    // Read the flag before find so a miss after create means failure
+    bool done = s_is_create_done();
+
+    if (dbmgr_ji_job_find_by_user_id(user_id, &ji_ptr_arr, &arr_len) == SQC_RESULT_OK &&
+        arr_len > 0) {
+      (void)dbmgr_ji_set_qc_job_id(ji_ptr_arr[0], "test-qc-job-id");
+      free((void *) ji_ptr_arr);
+      break;
+    }
+    free((void *) ji_ptr_arr);
+    ji_ptr_arr = NULL;
+    if (done == true) {
+      break;
+    }
+    // Let the creator run (needed under valgrind)
+    sched_yield();
+  }
+
+  return NULL;
+}
+
+void test_dbmgr_ji_create_job_concurrent_update(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  char user_id[32];
+  dbmgr_job_info_t ji_ptr = NULL;
+  dbmgr_job_info_t db_ji_ptr = NULL;
+  pthread_t thd;
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = s_dbmgr_job_info_initialize();
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  for (int i = 0; i < S_CREATE_LOOP_NUM; i++) {
+    snprintf(user_id, sizeof(user_id), "test-user-%d", i);
+
+    // create the job while another thread updates it
+    s_set_create_done(false);
+    TEST_ASSERT_EQUAL(0, pthread_create(&thd, NULL, s_concurrent_find_and_set_job, user_id));
+    rc = dbmgr_ji_create_job(user_id, "test-group", 5,
+                             "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000,
+                             SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                             SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                             "test-remark-data", "test-user_token-data", &ji_ptr);
+    s_set_create_done(true);
+    TEST_ASSERT_EQUAL(0, pthread_join(thd, NULL));
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+
+    // memory and DB hold the same values
+    rc = s_dbmgr_db_job_info_select(ji_ptr->job_id, &db_ji_ptr);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL_STRING("test-qc-job-id", ji_ptr->qc_job_id);
+    TEST_ASSERT_EQUAL_STRING(ji_ptr->qc_job_id, db_ji_ptr->qc_job_id);
+    TEST_ASSERT_EQUAL_INT64(ji_ptr->update_time, db_ji_ptr->update_time);
+    s_dbmgr_job_info_record_destroy(db_ji_ptr);
+    db_ji_ptr = NULL;
+  }
+
+  // finalize
+  s_dbmgr_job_info_finalize();
+
+  s_dbmgr_db_finalize();
+  TEST_ASSERT_NULL(sqc_rpc_sched_db);
+}
+
+/* Search by status and delete target until the updater finishes */
+static void *
+s_concurrent_find_by_status(void *arg) {
+  dbmgr_job_info_t *ji_ptr_arr = NULL;
+  size_t arr_len = 0;
+
+  (void)arg;
+
+  // Reuse the create-done flag as "updater done"
+  while (s_is_create_done() == false) {
+    if (dbmgr_ji_job_find_by_job_status(SQC_RPC_SCHED_JOB_STATUS_QUEUED,
+                                        &ji_ptr_arr, &arr_len) == SQC_RESULT_OK) {
+      free((void *) ji_ptr_arr);
+      ji_ptr_arr = NULL;
+    }
+    if (dbmgr_ji_job_find_by_delete_target(NULL, 0, INT64_MAX,
+                                           &ji_ptr_arr, &arr_len) == SQC_RESULT_OK) {
+      for (size_t i = 0; i < arr_len; i++) {
+        (void)dbmgr_ji_is_deletable(ji_ptr_arr[i]);
+      }
+      free((void *) ji_ptr_arr);
+      ji_ptr_arr = NULL;
+    }
+    // Let the updater run (needed under valgrind)
+    sched_yield();
+  }
+
+  return NULL;
+}
+
+void test_dbmgr_ji_job_find_by_status_concurrent(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  dbmgr_job_info_t ji_ptrs[S_FIND_JOB_NUM];
+  dbmgr_job_info_t *ji_ptr_arr = NULL;
+  size_t arr_len = 0;
+  pthread_t thd;
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = s_dbmgr_job_info_initialize();
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // create queued jobs
+  for (int i = 0; i < S_FIND_JOB_NUM; i++) {
+    rc = dbmgr_ji_create_job("test-user", "test-group", 5,
+                             "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000,
+                             SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                             SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                             "test-remark-data", "test-user_token-data", &ji_ptrs[i]);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptrs[i]));
+  }
+
+  // move the jobs to DONE while another thread searches them
+  s_set_create_done(false);
+  TEST_ASSERT_EQUAL(0, pthread_create(&thd, NULL, s_concurrent_find_by_status, NULL));
+  for (int i = 0; i < S_FIND_JOB_NUM; i++) {
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_running(ji_ptrs[i]));
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_done(ji_ptrs[i]));
+  }
+  s_set_create_done(true);
+  TEST_ASSERT_EQUAL(0, pthread_join(thd, NULL));
+
+  // all jobs are found as DONE and deletable
+  {
+    rc = dbmgr_ji_job_find_by_job_status(SQC_RPC_SCHED_JOB_STATUS_DONE, &ji_ptr_arr, &arr_len);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL(S_FIND_JOB_NUM, arr_len);
+    free((void *) ji_ptr_arr);
+    ji_ptr_arr = NULL;
+
+    rc = dbmgr_ji_job_find_by_delete_target(NULL, 0, INT64_MAX, &ji_ptr_arr, &arr_len);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL(S_FIND_JOB_NUM, arr_len);
+    free((void *) ji_ptr_arr);
+    ji_ptr_arr = NULL;
+  }
+
+  // finalize
+  s_dbmgr_job_info_finalize();
+
+  s_dbmgr_db_finalize();
+  TEST_ASSERT_NULL(sqc_rpc_sched_db);
+}
+
+void test_negative_dbmgr_ji_set_result_deleted(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  dbmgr_job_info_t ji_ptr = NULL;
+  dbmgr_job_info_t db_ji_ptr = NULL;
+  const char *result = "result-after-delete";
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = s_dbmgr_job_info_initialize();
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // delete the job (clear result)
+  ji_ptr = s_create_done_job();
+  rc = dbmgr_ji_clear_job_result(ji_ptr);
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+
+  // the result of a deleted job is not saved
+  {
+    rc = dbmgr_ji_set_result(ji_ptr, result, strlen(result));
+    TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_STATE, rc);
+    TEST_ASSERT_EQUAL_STRING("", ji_ptr->result);
+    TEST_ASSERT_EQUAL(0, ji_ptr->result_len);
+
+    rc = s_dbmgr_db_job_info_select(ji_ptr->job_id, &db_ji_ptr);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL_STRING("", db_ji_ptr->result);
+    s_dbmgr_job_info_record_destroy(db_ji_ptr);
+  }
+
+  // finalize
+  s_dbmgr_job_info_finalize();
+
+  s_dbmgr_db_finalize();
+  TEST_ASSERT_NULL(sqc_rpc_sched_db);
 }

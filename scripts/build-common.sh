@@ -59,6 +59,9 @@ MUNGE_INSTALL_PREFIX="${MUNGE_INSTALL_PREFIX:-${EXTERNAL_ROOT}/munge}"
 # Installation prefix for the header-only jwt-cpp dependency.
 JWT_CPP_INSTALL_PREFIX="${JWT_CPP_INSTALL_PREFIX:-${EXTERNAL_ROOT}/jwt-cpp}"
 
+# Installation prefix of quantum-system-client (used only when IBM DACC is enabled).
+QUANTUM_SYSTEM_CLIENT_INSTALL_PREFIX="${QUANTUM_SYSTEM_CLIENT_INSTALL_PREFIX:-${EXTERNAL_ROOT}/quantum-system-client}"
+
 # Installation prefix for rex-apis outputs.
 REX_APIS_INSTALL_PREFIX="${REX_APIS_INSTALL_PREFIX:-${EXTERNAL_ROOT}/rex-apis}"
 
@@ -73,6 +76,9 @@ SIMPLE_SQC_INSTALL_PREFIX="${SIMPLE_SQC_INSTALL_PREFIX:-${EXTERNAL_ROOT}/simple-
 
 # Number of parallel make jobs.
 MAKE_JOBS="${MAKE_JOBS:-4}"
+
+# Set to 1 to rebuild dependency libraries even if already installed.
+FORCE_DEPS_BUILD="${FORCE_DEPS_BUILD:-0}"
 
 # vcpkg target triplet used when installing minio-cpp / libzippp.
 VCPKG_DEFAULT_TRIPLET="${VCPKG_DEFAULT_TRIPLET:-x64-linux}"
@@ -124,6 +130,18 @@ clone_repo() {
         log_info "cloning ${url} into ${dest}"
         git clone "$@" "${url}" "${dest}" || die "failed to clone ${url}"
     fi
+}
+
+# dep_installed <name> <marker-file>
+# Return 0 (skip build) if the marker exists and FORCE_DEPS_BUILD is not 1.
+dep_installed() {
+    local name="$1"
+    local marker="$2"
+    if [ "${FORCE_DEPS_BUILD}" != "1" ] && [ -e "${marker}" ]; then
+        log_info "${name} already installed (${marker} found, skip)"
+        return 0
+    fi
+    return 1
 }
 
 # install_jwt_cpp

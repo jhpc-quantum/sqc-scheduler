@@ -79,7 +79,8 @@ s_print_help_submit(const char* argv0) {
   std::cout << "                         qtm-grpc, qtm-sim-grpc, ibm-dacc," << std::endl;
   std::cout << "                         dummy, a-oqtopusrest-system-token," << std::endl;
   std::cout << "                         a-oqtopusrest-user-token," << std::endl;
-  std::cout << "                         a-oqtopusrest-both-token" << std::endl;
+  std::cout << "                         a-oqtopusrest-both-token," << std::endl;
+  std::cout << "                         dummy-parallel" << std::endl;
   std::cout << "  PRIORITY             priority of the job" << std::endl;
   std::cout << "  QPROGRAM             path to a program file" << std::endl;
   std::cout << "  FORMAT               format type of QPROGRAM; one of:" << std::endl;

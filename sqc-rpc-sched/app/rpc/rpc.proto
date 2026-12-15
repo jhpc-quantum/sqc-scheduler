@@ -49,6 +49,7 @@ enum job_status_t {
   JOB_STATUS_CANCELLED = 5;
   JOB_STATUS_ERROR = 6;
   JOB_STATUS_DELETED = 7;
+  JOB_STATUS_PREEMPTING = 8;
 }
 
 enum auth_method_t {
@@ -57,6 +58,12 @@ enum auth_method_t {
   AUTH_METHOD_MUTUAL_TLS = 2;
   AUTH_METHOD_MUNGE = 3;
   AUTH_METHOD_JWT = 4;
+}
+
+enum backend_info_kind_t {
+  BACKEND_INFO_KIND_UNKNOWN = 0;
+  BACKEND_INFO_KIND_CONFIGURATION = 1;
+  BACKEND_INFO_KIND_PROPERTIES = 2;
 }
 
 //
@@ -187,6 +194,19 @@ message adm_set_user_group_status_request {
   required bytes group_id = 2;
   required bool enabled = 3;
 };
+
+//
+// BACKEND_INFO request and reply messages.
+//
+message backend_info_request {
+  required backend_info_kind_t kind = 1;
+};
+
+message backend_info_reply {
+  required int64 code = 1;
+  required bytes message = 2;
+  optional bytes info = 3;
+}
 
 //
 // Common reply message for RPC requests.
