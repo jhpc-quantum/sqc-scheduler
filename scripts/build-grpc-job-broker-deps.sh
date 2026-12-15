@@ -24,6 +24,8 @@ build_grpc() {
 
     local src="${EXTERNAL_SRC_ROOT}/grpc"
 
+    dep_installed "gRPC" "${GRPC_INSTALL_PREFIX}/bin/grpc_cpp_plugin" && return 0
+
     # gRPC must be cloned with its submodules for an in-tree build.
     clone_repo "https://github.com/grpc/grpc" "${src}" \
         --recurse-submodules -b "${GRPC_VERSION}" --depth 1 --shallow-submodules
@@ -32,6 +34,12 @@ build_grpc() {
     cd "${src}/cmake/build" || die "failed to cd into build directory: ${src}/cmake/build"
     cmake -DgRPC_INSTALL=ON \
           -DgRPC_BUILD_TESTS=OFF \
+          -DgRPC_BUILD_GRPC_CSHARP_PLUGIN=OFF \
+          -DgRPC_BUILD_GRPC_NODE_PLUGIN=OFF \
+          -DgRPC_BUILD_GRPC_OBJECTIVE_C_PLUGIN=OFF \
+          -DgRPC_BUILD_GRPC_PHP_PLUGIN=OFF \
+          -DgRPC_BUILD_GRPC_PYTHON_PLUGIN=OFF \
+          -DgRPC_BUILD_GRPC_RUBY_PLUGIN=OFF \
           -DCMAKE_INSTALL_PREFIX="${GRPC_INSTALL_PREFIX}" \
           ../.. || die "cmake configuration of gRPC failed"
     make -j "${MAKE_JOBS}" || die "build of gRPC failed"

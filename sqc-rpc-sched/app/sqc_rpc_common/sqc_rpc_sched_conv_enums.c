@@ -108,6 +108,9 @@ sqc_rpc_sched_qc_type_from_string(const char *str, sqc_rpc_sched_qc_type_t *qc_t
     } else if (strcmp(str, "a-oqtopusrest-both-token") == 0) {
       *qc_type = SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN;
       ret = true;
+    } else if (strcmp(str, "dummy-parallel") == 0) {
+      *qc_type = SQC_RPC_SCHED_QC_TYPE_DUMMY_PARALLEL;
+      ret = true;
     } else if (strcmp(str, "dummy") == 0) {
       *qc_type = SQC_RPC_SCHED_QC_TYPE_DUMMY;
       ret = true;
@@ -162,6 +165,9 @@ sqc_rpc_sched_qc_type_to_string(sqc_rpc_sched_qc_type_t qc_type) {
     }
     case SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN: {
       return "a-oqtopusrest-both-token";
+    }
+    case SQC_RPC_SCHED_QC_TYPE_DUMMY_PARALLEL: {
+      return "dummy-parallel";
     }
     case SQC_RPC_SCHED_QC_TYPE_DUMMY: {
       return "dummy";
@@ -264,6 +270,9 @@ sqc_rpc_sched_job_status_to_string(sqc_rpc_sched_job_status_t status) {
     }
     case SQC_RPC_SCHED_JOB_STATUS_DELETED: {
       return "deleted";
+    }
+    case SQC_RPC_SCHED_JOB_STATUS_PREEMPTING: {
+      return "preempting";
     }
     default: {
       return "?";

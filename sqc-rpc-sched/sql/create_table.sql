@@ -56,3 +56,13 @@ CREATE TABLE IF NOT EXISTS weight_info (
     update_time INTEGER NOT NULL DEFAULT 0
 );
 
+
+CREATE TABLE IF NOT EXISTS backend_info (
+    qc_type INTEGER NOT NULL,
+    kind INTEGER NOT NULL,
+    info TEXT NOT NULL,
+    fetched_time INTEGER NOT NULL DEFAULT 0,
+    created_time INTEGER NOT NULL DEFAULT 0,
+    update_time INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (qc_type, kind)
+);

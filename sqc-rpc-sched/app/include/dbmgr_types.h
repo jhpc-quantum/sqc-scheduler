@@ -19,5 +19,8 @@ typedef dbmgr_job_info_record *dbmgr_job_info_t;
 typedef struct dbmgr_weight_info_record dbmgr_weight_info_record;
 typedef dbmgr_weight_info_record *dbmgr_weight_info_t;
 
+typedef struct dbmgr_backend_info_record dbmgr_backend_info_record;
+typedef dbmgr_backend_info_record *dbmgr_backend_info_t;
+
 __END_DECLS
 

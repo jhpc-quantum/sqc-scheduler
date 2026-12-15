@@ -44,6 +44,7 @@ void initialize_job_broker_handlers(job_broker_handlers_t* handlers) {
     handlers->adm_add_user = nullptr;
     handlers->adm_set_user_status = nullptr;
     handlers->adm_set_user_group_status = nullptr;
+    handlers->backend_info = nullptr;
   }
 }
 
@@ -198,6 +199,18 @@ s_dummy_adm_set_user_group_status_handler(const char *token, const char *user_id
 }
 
 //
+// Dummy implementation of backend_info_handler.
+//
+static int64_t
+s_dummy_backend_info_handler(const char *token, int32_t kind, char **info, char **reply_msg) {
+  static_cast<void>(token);
+  static_cast<void>(kind);
+  static_cast<void>(info);
+  static_cast<void>(reply_msg);
+  return static_cast<int64_t>(RESULT_ANY_FAILURES);
+}
+
+//
 // Current handlers.
 //
 static submit_job_handler_t s_submit_job_handler = s_dummy_submit_job_handler;
@@ -212,6 +225,7 @@ static adm_set_group_exec_time_limit_handler_t s_adm_set_group_exec_time_limit_h
                                                        s_dummy_adm_set_group_exec_time_limit_handler;
 static adm_set_user_group_status_handler_t s_adm_set_user_group_status_handler =
                                                    s_dummy_adm_set_user_group_status_handler;
+static backend_info_handler_t s_backend_info_handler = s_dummy_backend_info_handler;
 
 //
 // Returns a pointer to a function for submitting a job.
@@ -291,6 +305,14 @@ adm_set_group_exec_time_limit_handler() {
 adm_set_user_group_status_handler_t
 adm_set_user_group_status_handler() {
   return s_adm_set_user_group_status_handler;
+}
+
+//
+// Returns a pointer to a function for getting information of the backend.
+//
+backend_info_handler_t
+backend_info_handler() {
+  return s_backend_info_handler;
 }
 
 //
@@ -399,6 +421,9 @@ sqc_job_broker_initialize(const char* server_url, const char* conf_dir,
       }
       if (handlers->adm_set_user_group_status != nullptr) {
         s_adm_set_user_group_status_handler = handlers->adm_set_user_group_status;
+      }
+      if (handlers->backend_info != nullptr) {
+        s_backend_info_handler = handlers->backend_info;
       }
     }
     s_num_cqs = num_cqs;

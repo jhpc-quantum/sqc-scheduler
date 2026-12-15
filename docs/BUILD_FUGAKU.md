@@ -8,8 +8,6 @@
 $ . /vol0004/apps/oss/spack/share/spack/setup-env.sh
 $ spack load gcc
 $ spack load gcc@14.3.0/x55ohwd
-$ spack load boost
-$ spack load boost@1.86.0/7tdr7ix
 $ spack load python
 $ spack load python@3.13.5/xwl6x7i
 ```
@@ -115,19 +113,14 @@ $ vi scripts/build-sqc-rpc-sched.sh
 
 4.Set the URL and token to use QC
 ```
-$ vi sqc-rpc-sched/app/req_invoker/rest_invoker.c
-```
-```
-#define RQC_REST_BASE_URL "rqc-dummy-url"
-#define RQC_REST_TOKE "rqc-dummy-token"
-```
-```
-#define IBM_REST_BASE_URL "ibm-dummy-url"
-#define IBM_REST_TOKE "ibm-dummy-token"
+$ vi sqc-rpc-sched/app/qc_invoker/qc_invoker_slurm_driver.c
 ```
 ```
 #define SLURM_REST_BASE_URL "slurm-dummy-url"
-#define SLURM_REST_TOKE "slurm-dummy-token"
+#define SLURM_REST_TOKEN "slurm-dummy-token"
+```
+```
+$ vi sqc-rpc-sched/app/qc_invoker/qc_invoker_oqtopus_driver.c
 ```
 ```
 #define OQTOPUS_REST_BASE_URL "oqtopus-dummy-url"

@@ -33,6 +33,8 @@ build_protobuf() {
     local abseil_cmake="${src}/third_party/abseil-cpp/CMakeLists.txt"
     local patch_stamp="${src}/.abseil-cmake-patched"
 
+    dep_installed "protobuf" "${PROTOBUF_INSTALL_PREFIX}/bin/protoc" && return 0
+
     clone_repo "https://github.com/protocolbuffers/protobuf.git" "${src}"
 
     (
@@ -54,7 +56,9 @@ build_protobuf() {
 
     mkdir -p "${src}/build"
     cd "${src}/build" || die "failed to cd into build directory: ${src}/build"
-    cmake -DCMAKE_INSTALL_PREFIX="${PROTOBUF_INSTALL_PREFIX}" .. \
+    cmake -DCMAKE_INSTALL_PREFIX="${PROTOBUF_INSTALL_PREFIX}" \
+          -Dprotobuf_BUILD_TESTS=OFF \
+          .. \
         || die "cmake configuration of protobuf failed"
     make -j "${MAKE_JOBS}" || die "build of protobuf failed"
     make install || die "installation of protobuf failed"
@@ -68,6 +72,8 @@ build_protobuf_c() {
 
     local src="${EXTERNAL_SRC_ROOT}/protobuf-c"
     local pkgconfig_dir
+
+    dep_installed "protobuf-c" "${PROTOBUF_C_INSTALL_PREFIX}/bin/protoc-c" && return 0
 
     clone_repo "https://github.com/protobuf-c/protobuf-c.git" "${src}"
 
@@ -100,6 +106,8 @@ build_munge() {
     log_step "Building MUNGE (${MUNGE_VERSION})"
 
     local src="${EXTERNAL_SRC_ROOT}/munge"
+
+    dep_installed "MUNGE" "${MUNGE_INSTALL_PREFIX}/include/munge.h" && return 0
 
     clone_repo "https://github.com/dun/munge.git" "${src}"
 

@@ -47,6 +47,9 @@ enum rpc_msg_id {
 
   RPC_MSG_ADM_SET_USER_GROUP_STATUS_REQUEST      = 22,
   RPC_MSG_ADM_SET_USER_GROUP_STATUS_REPLY        = 23,
+
+  RPC_MSG_BACKEND_INFO_REQUEST                   = 24,
+  RPC_MSG_BACKEND_INFO_REPLY                     = 25,
 };
 
 typedef enum rpc_msg_id rpc_msg_id_t;

@@ -21284,7 +21284,7 @@ fi
 
 
 # emit.
-ac_config_files="$ac_config_files mk/vars.mk mk/DPDK-build/Makefile.dpdk mk/DPDK-build/Makefile mk/doxygen.conf Makefile framework/include/Makefile framework/include/sqc_platform.h framework/lib/Makefile framework/lib/test/Makefile framework/lib/check/Makefile app/Makefile app/include/Makefile app/sqc_rpc_common/Makefile app/sqc_rpc_sched/Makefile app/module_tmpl/Makefile app/dbmgr/Makefile app/dbmgr/test/Makefile app/grpc_broker/Makefile app/grpc_broker/test/Makefile app/req_invoker/Makefile app/req_invoker/test/Makefile app/job_sched/Makefile app/job_sched/test/Makefile app/rpc/Makefile app/rpc/test_jwt/Makefile app/rpc/test_munge/Makefile app/srv_session/Makefile app/srv_session/test/Makefile app/sqc_rpc_client/Makefile app/sqc_rpc_perf_client/Makefile tools/Makefile"
+ac_config_files="$ac_config_files mk/vars.mk mk/DPDK-build/Makefile.dpdk mk/DPDK-build/Makefile mk/doxygen.conf Makefile framework/include/Makefile framework/include/sqc_platform.h framework/lib/Makefile framework/lib/test/Makefile framework/lib/check/Makefile app/Makefile app/include/Makefile app/sqc_rpc_common/Makefile app/sqc_rpc_sched/Makefile app/module_tmpl/Makefile app/dbmgr/Makefile app/dbmgr/test/Makefile app/grpc_broker/Makefile app/grpc_broker/test/Makefile app/qc_invoker/Makefile app/qc_invoker/test/Makefile app/sched_service/Makefile app/sched_service/test/Makefile app/job_exec_mgr/Makefile app/job_exec_mgr/test/Makefile app/job_sched/Makefile app/job_sched/test/Makefile app/rpc/Makefile app/rpc/test_jwt/Makefile app/rpc/test_munge/Makefile app/srv_session/Makefile app/srv_session/test/Makefile app/sqc_rpc_client/Makefile app/sqc_rpc_perf_client/Makefile tools/Makefile"
 
 
 ac_config_links="$ac_config_links mk/rules.mk:mk/rules.mk mk/unit-test.mk:mk/unit-test.mk"
@@ -21295,7 +21295,7 @@ ac_config_links="$ac_config_links mk/rules.mk:mk/rules.mk mk/unit-test.mk:mk/uni
 
 
 ac_config_files="$ac_config_files mk/ut-init.sh"
-ac_config_files="$ac_config_files mk/genutdriver.sh"
+ac_config_files="$ac_config_files mk/genutrunner.sh"
 ac_config_files="$ac_config_files mk/changename"
 
 
@@ -22415,8 +22415,12 @@ do
     "app/dbmgr/test/Makefile") CONFIG_FILES="$CONFIG_FILES app/dbmgr/test/Makefile" ;;
     "app/grpc_broker/Makefile") CONFIG_FILES="$CONFIG_FILES app/grpc_broker/Makefile" ;;
     "app/grpc_broker/test/Makefile") CONFIG_FILES="$CONFIG_FILES app/grpc_broker/test/Makefile" ;;
-    "app/req_invoker/Makefile") CONFIG_FILES="$CONFIG_FILES app/req_invoker/Makefile" ;;
-    "app/req_invoker/test/Makefile") CONFIG_FILES="$CONFIG_FILES app/req_invoker/test/Makefile" ;;
+    "app/qc_invoker/Makefile") CONFIG_FILES="$CONFIG_FILES app/qc_invoker/Makefile" ;;
+    "app/qc_invoker/test/Makefile") CONFIG_FILES="$CONFIG_FILES app/qc_invoker/test/Makefile" ;;
+    "app/sched_service/Makefile") CONFIG_FILES="$CONFIG_FILES app/sched_service/Makefile" ;;
+    "app/sched_service/test/Makefile") CONFIG_FILES="$CONFIG_FILES app/sched_service/test/Makefile" ;;
+    "app/job_exec_mgr/Makefile") CONFIG_FILES="$CONFIG_FILES app/job_exec_mgr/Makefile" ;;
+    "app/job_exec_mgr/test/Makefile") CONFIG_FILES="$CONFIG_FILES app/job_exec_mgr/test/Makefile" ;;
     "app/job_sched/Makefile") CONFIG_FILES="$CONFIG_FILES app/job_sched/Makefile" ;;
     "app/job_sched/test/Makefile") CONFIG_FILES="$CONFIG_FILES app/job_sched/test/Makefile" ;;
     "app/rpc/Makefile") CONFIG_FILES="$CONFIG_FILES app/rpc/Makefile" ;;
@@ -22430,7 +22434,7 @@ do
     "mk/rules.mk") CONFIG_LINKS="$CONFIG_LINKS mk/rules.mk:mk/rules.mk" ;;
     "mk/unit-test.mk") CONFIG_LINKS="$CONFIG_LINKS mk/unit-test.mk:mk/unit-test.mk" ;;
     "mk/ut-init.sh") CONFIG_FILES="$CONFIG_FILES mk/ut-init.sh" ;;
-    "mk/genutdriver.sh") CONFIG_FILES="$CONFIG_FILES mk/genutdriver.sh" ;;
+    "mk/genutrunner.sh") CONFIG_FILES="$CONFIG_FILES mk/genutrunner.sh" ;;
     "mk/changename") CONFIG_FILES="$CONFIG_FILES mk/changename" ;;
 
   *) as_fn_error $? "invalid argument: \`$ac_config_target'" "$LINENO" 5;;
@@ -23736,7 +23740,7 @@ _LT_EOF
 
  ;;
     "mk/ut-init.sh":F) chmod +x mk/ut-init.sh ;;
-    "mk/genutdriver.sh":F) chmod +x mk/genutdriver.sh ;;
+    "mk/genutrunner.sh":F) chmod +x mk/genutrunner.sh ;;
     "mk/changename":F) chmod +x mk/changename ;;
 
   esac

@@ -72,6 +72,9 @@ sqc_result_t
 dbmgr_set_job_status_running(const dbmgr_job_info_t ji_ptr);
 
 sqc_result_t
+dbmgr_set_job_status_preempting(const dbmgr_job_info_t ji_ptr);
+
+sqc_result_t
 dbmgr_set_job_status_done(const dbmgr_job_info_t ji_ptr);
 
 sqc_result_t

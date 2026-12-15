@@ -3,43 +3,7 @@
 ## Build in Ubuntu 22.04/24.04
 ### Install the necessary packages for the build
 ```
-$ sudo apt install build-essential cmake libtool pkg-config libboost-all-dev libssl-dev libcurl4-openssl-dev zip unzip
-```
-
-### Build and Install Microsoft C++ REST SDK
-1.Get source code for C++ REST SDK
-
-```
-$ git clone https://github.com/microsoft/cpprestsdk.git
-$ cd cpprestsdk
-$ git checkout 9c654889efb6f5bda
-$ git submodule update --init
-```
-
-2.Apply the following patch
-```
-$ diff --git a/Release/src/http/common/http_helpers.cpp b/Release/src/http/common/http_helpers.cpp
-index 9ffbd20d..2faceb94 100644
---- a/Release/src/http/common/http_helpers.cpp
-+++ b/Release/src/http/common/http_helpers.cpp
-@@ -84,7 +84,7 @@ size_t chunked_encoding::add_chunked_delimiters(_Out_writes_(buffer_size) uint8_
-     }
-     else
-     {
--        char buffer[9];
-+        char buffer[17];
- #ifdef _WIN32
-         sprintf_s(buffer, sizeof(buffer), "%8IX", bytes_read);
- #else
-```
-
-3.Build & Install
-```
-$ mkdir build
-$ cd build
-$ cmake -DCMAKE_INSTALL_PREFIX=/usr/local/cpprestsdk -DBUILD_TESTS=OFF -DBUILD_SAMPLES=OFF ..
-$ make
-$ sudo make install
+$ sudo apt install build-essential cmake libtool pkg-config libssl-dev libcurl4-openssl-dev zip unzip
 ```
 
 ### Build and Install REX APIS
@@ -62,7 +26,6 @@ $ mkdir build
 $ cd build
 $ cmake -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr/local/rex-apis \
-        -DCMAKE_PREFIX_PATH=/usr/local/cpprestsdk \
         -DCMAKE_TOOLCHAIN_FILE=../vcpkg/scripts/buildsystems/vcpkg.cmake ..
 $ make
 $ sudo make install
@@ -138,19 +101,14 @@ $ sudo cp -r jwt-cpp/include /usr/local/jwt-cpp
 5.Set the URL and token to use QC
 ```
 $ cd sqc-rpc-sched
-$ vi app/req_invoker/rest_invoker.c
-```
-```
-#define RQC_REST_BASE_URL "rqc-dummy-url"
-#define RQC_REST_TOKE "rqc-dummy-token"
-```
-```
-#define IBM_REST_BASE_URL "ibm-dummy-url"
-#define IBM_REST_TOKE "ibm-dummy-token"
+$ vi app/qc_invoker/qc_invoker_slurm_driver.c
 ```
 ```
 #define SLURM_REST_BASE_URL "slurm-dummy-url"
-#define SLURM_REST_TOKE "slurm-dummy-token"
+#define SLURM_REST_TOKEN "slurm-dummy-token"
+```
+```
+$ vi app/qc_invoker/qc_invoker_oqtopus_driver.c
 ```
 ```
 #define OQTOPUS_REST_BASE_URL "oqtopus-dummy-url"
@@ -214,11 +172,8 @@ $ make ut-run
 $ sudo dnf install epel-release
 $ sudo dnf config-manager --set-enabled crb
 $ sudo dnf groupinstall "Development Tools"
-$ sudo dnf install cmake openssl-devel boost-devel python3-devel perl perl-devel nkf munge-devel gmp-devel libsqlite3x-devel libuuid-devel
+$ sudo dnf install cmake openssl-devel python3-devel perl perl-devel nkf munge-devel gmp-devel libsqlite3x-devel libuuid-devel
 ```
-
-### Build and Install Microsoft C++ REST SDK
-The build procedure is the same as in the Ubuntu environment, so please refer to that.
 
 ### Build and Install REX APIS
 The build procedure is the same as in the Ubuntu environment, so please refer to that.
@@ -239,8 +194,6 @@ $ export PKG_CONFIG_PATH=/usr/local/protobuf/lib64/pkgconfig
 $ . /vol0004/apps/oss/spack/share/spack/setup-env.sh
 $ spack load gcc
 $ spack load gcc@14.3.0/x55ohwd
-$ spack load boost
-$ spack load boost@1.86.0/7tdr7ix
 $ spack load python
 $ spack load python@3.13.5/xwl6x7i
 ```
@@ -251,42 +204,6 @@ $ mkdir /data/<gid>/<uid>/sqc_extern_lib
 $ mkdir /data/<gid>/<uid>/sqc
 $ export SQC_EXTERN_LIB_HOME=/data/<gid>/<uid>/sqc_extern_lib
 $ export SQC_HOME=/data/<gid>/<uid>/sqc
-```
-
-### Build and Install Microsoft C++ REST SDK
-1.Get source code for C++ REST SDK
-
-```
-$ git clone https://github.com/microsoft/cpprestsdk.git ${SQC_HOME}/cpprestsdk
-$ cd ${SQC_HOME}/cpprestsdk
-$ git checkout 9c654889efb6f5bda
-$ git submodule update --init
-```
-
-2.Apply the following patch
-```
-$ diff --git a/Release/src/http/common/http_helpers.cpp b/Release/src/http/common/http_helpers.cpp
-index 9ffbd20d..2faceb94 100644
---- a/Release/src/http/common/http_helpers.cpp
-+++ b/Release/src/http/common/http_helpers.cpp
-@@ -84,7 +84,7 @@ size_t chunked_encoding::add_chunked_delimiters(_Out_writes_(buffer_size) uint8_
-     }
-     else
-     {
--        char buffer[9];
-+        char buffer[17];
- #ifdef _WIN32
-         sprintf_s(buffer, sizeof(buffer), "%8IX", bytes_read);
- #else
-```
-
-3.Build & Install
-```
-$ mkdir build
-$ cd build
-$ cmake -DCMAKE_INSTALL_PREFIX=${SQC_EXTERN_LIB_HOME}/cpprestsdk -DBUILD_TESTS=OFF -DBUILD_SAMPLES=OFF ..
-$ make
-$ make install
 ```
 
 ### Build and Install REX APIS
@@ -309,7 +226,6 @@ $ mkdir build
 $ cd build
 $ cmake -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=${SQC_EXTERN_LIB_HOME}/rex-apis \
-        -DCMAKE_PREFIX_PATH=${SQC_EXTERN_LIB_HOME}/cpprestsdk \
         -DCMAKE_TOOLCHAIN_FILE=../vcpkg/scripts/buildsystems/vcpkg.cmake ..
 $ make
 $ make install
@@ -394,20 +310,16 @@ $ tar zxvf sqc-rpc-sched.tgz
 6.Set the URL and token to use QC
 ```
 $ cd sqc-rpc-sched
-$ vi app/req_invoker/rest_invoker.c
-```
-```
-#define RQC_REST_BASE_URL "rqc-dummy-url"
-#define RQC_REST_TOKE "rqc-dummy-token"
-```
-```
-#define IBM_REST_BASE_URL "ibm-dummy-url"
-#define IBM_REST_TOKE "ibm-dummy-token"
+$ vi app/qc_invoker/qc_invoker_slurm_driver.c
 ```
 ```
 #define SLURM_REST_BASE_URL "slurm-dummy-url"
-#define SLURM_REST_TOKE "slurm-dummy-token"
-
+#define SLURM_REST_TOKEN "slurm-dummy-token"
+```
+```
+$ vi app/qc_invoker/qc_invoker_oqtopus_driver.c
+```
+```
 #define OQTOPUS_REST_BASE_URL "oqtopus-dummy-url"
 #define OQTOPUS_REST_TOKEN "oqtopus-dummy-token"
 ```

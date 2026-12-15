@@ -1,3 +1,4 @@
+#include <sched.h>
 #include <sys/stat.h>
 
 #include "unity.h"
@@ -7,6 +8,12 @@
 #include "dbmgr_group_info.c"
 
 #include "dbmgr_db_common.c"
+
+#define S_CONCURRENT_THREAD_NUM 4
+#define S_CONCURRENT_LOOP_NUM 50
+#define S_CONCURRENT_ADD_MSEC 3
+#define S_CONCURRENT_SUBTRACT_MSEC 1
+#define S_CREATE_LOOP_NUM 20
 
 void setUp(void) {
   remove_db_files("setUp - group_info");
@@ -892,6 +899,162 @@ void test_dbmgr_gi_subtract_exec_time_total_msec(void) {
   TEST_ASSERT_NULL(sqc_rpc_sched_db);
 }
 
+typedef struct {
+  dbmgr_group_info_t gi_ptr;
+  uint64_t value;
+} s_concurrent_arg_t;
+
+/* Repeat add/subtract on the shared group */
+static void *
+s_concurrent_add_subtract(void *arg) {
+  s_concurrent_arg_t *a = (s_concurrent_arg_t *)arg;
+
+  for (int i = 0; i < S_CONCURRENT_LOOP_NUM; i++) {
+    (void)dbmgr_gi_add_exec_time_total_msec(a->gi_ptr, S_CONCURRENT_ADD_MSEC);
+    (void)dbmgr_gi_subtract_exec_time_total_msec(a->gi_ptr, S_CONCURRENT_SUBTRACT_MSEC);
+  }
+
+  return NULL;
+}
+
+/* Repeat setting a thread-specific limit on the shared group */
+static void *
+s_concurrent_set_limit(void *arg) {
+  s_concurrent_arg_t *a = (s_concurrent_arg_t *)arg;
+
+  for (int i = 0; i < S_CONCURRENT_LOOP_NUM; i++) {
+    (void)dbmgr_gi_set_exec_time_limit_msec(a->gi_ptr, a->value);
+  }
+
+  return NULL;
+}
+
+/* Run fn on S_CONCURRENT_THREAD_NUM threads and join them */
+static void
+s_run_concurrent(void *(*fn)(void *), dbmgr_group_info_t gi_ptr) {
+  pthread_t thds[S_CONCURRENT_THREAD_NUM];
+  s_concurrent_arg_t args[S_CONCURRENT_THREAD_NUM];
+
+  for (int i = 0; i < S_CONCURRENT_THREAD_NUM; i++) {
+    args[i].gi_ptr = gi_ptr;
+    args[i].value = 1000 + (uint64_t)i;
+    TEST_ASSERT_EQUAL(0, pthread_create(&thds[i], NULL, fn, &args[i]));
+  }
+  for (int i = 0; i < S_CONCURRENT_THREAD_NUM; i++) {
+    TEST_ASSERT_EQUAL(0, pthread_join(thds[i], NULL));
+  }
+}
+
+void test_dbmgr_gi_add_subtract_exec_time_total_msec_concurrent(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  const char *group_id = "test-group";
+  const uint64_t exec_time_limit_msec = 987654321;
+  const uint64_t exec_time_total_msec = 123456789;
+  const uint64_t expected_total_msec = exec_time_total_msec +
+      (uint64_t)S_CONCURRENT_THREAD_NUM * S_CONCURRENT_LOOP_NUM *
+      (S_CONCURRENT_ADD_MSEC - S_CONCURRENT_SUBTRACT_MSEC);
+  dbmgr_group_info_t gi_ptr = NULL;
+  dbmgr_group_info_t db_gi_ptr = NULL;
+  uint64_t actual_exec_time_total_msec = 0;
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = s_dbmgr_group_info_initialize();
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // create group
+  {
+    rc = dbmgr_gi_create_group(group_id, exec_time_limit_msec, exec_time_total_msec, &gi_ptr);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // add/subtract from multiple threads
+  s_run_concurrent(s_concurrent_add_subtract, gi_ptr);
+
+  // memory and DB hold the same final value
+  {
+    rc = dbmgr_gi_get_exec_time_total_msec(gi_ptr, &actual_exec_time_total_msec);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL_UINT64(expected_total_msec, actual_exec_time_total_msec);
+
+    rc = s_dbmgr_db_group_info_select(group_id, &db_gi_ptr);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL_UINT64(expected_total_msec, db_gi_ptr->exec_time_total_msec);
+    TEST_ASSERT_EQUAL(gi_ptr->update_time, db_gi_ptr->update_time);
+    s_dbmgr_group_info_record_destroy(db_gi_ptr);
+  }
+
+  // delete group
+  {
+    rc = dbmgr_gi_delete_group(group_id);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // finalize
+  s_dbmgr_group_info_finalize();
+
+  s_dbmgr_db_finalize();
+  TEST_ASSERT_NULL(sqc_rpc_sched_db);
+}
+
+void test_dbmgr_gi_set_exec_time_limit_msec_concurrent(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  const char *group_id = "test-group";
+  const uint64_t exec_time_limit_msec = 987654321;
+  const uint64_t exec_time_total_msec = 123456789;
+  dbmgr_group_info_t gi_ptr = NULL;
+  dbmgr_group_info_t db_gi_ptr = NULL;
+  uint64_t actual_exec_time_limit_msec = 0;
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = s_dbmgr_group_info_initialize();
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // create group
+  {
+    rc = dbmgr_gi_create_group(group_id, exec_time_limit_msec, exec_time_total_msec, &gi_ptr);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // set limit from multiple threads
+  s_run_concurrent(s_concurrent_set_limit, gi_ptr);
+
+  // memory and DB hold the same final value
+  {
+    rc = dbmgr_gi_get_exec_time_limit_msec(gi_ptr, &actual_exec_time_limit_msec);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+
+    rc = s_dbmgr_db_group_info_select(group_id, &db_gi_ptr);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL_UINT64(actual_exec_time_limit_msec, db_gi_ptr->exec_time_limit_msec);
+    TEST_ASSERT_EQUAL(gi_ptr->update_time, db_gi_ptr->update_time);
+    s_dbmgr_group_info_record_destroy(db_gi_ptr);
+  }
+
+  // delete group
+  {
+    rc = dbmgr_gi_delete_group(group_id);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // finalize
+  s_dbmgr_group_info_finalize();
+
+  s_dbmgr_db_finalize();
+  TEST_ASSERT_NULL(sqc_rpc_sched_db);
+}
+
 void test_dbmgr_gi_get_created_time(void) {
   sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
   const char *group_id = "test-group";
@@ -1567,3 +1730,93 @@ void test_negative_dbmgr_gi_get_update_time(void) {
   }
 }
 
+
+static pthread_mutex_t s_create_done_mtx = PTHREAD_MUTEX_INITIALIZER;
+static bool s_create_done = false;
+
+static void
+s_set_create_done(bool done) {
+  pthread_mutex_lock(&s_create_done_mtx);
+  s_create_done = done;
+  pthread_mutex_unlock(&s_create_done_mtx);
+}
+
+static bool
+s_is_create_done(void) {
+  bool done;
+
+  pthread_mutex_lock(&s_create_done_mtx);
+  done = s_create_done;
+  pthread_mutex_unlock(&s_create_done_mtx);
+
+  return done;
+}
+
+/* Update the group as soon as it becomes visible; give up if missing after create */
+static void *
+s_concurrent_find_and_set_group(void *arg) {
+  const char *group_id = (const char *)arg;
+  dbmgr_group_info_t gi_ptr = NULL;
+
+  for (;;) {
+    // Read the flag before find so a miss after create means failure
+    bool done = s_is_create_done();
+
+    if (dbmgr_gi_group_find(group_id, &gi_ptr) == SQC_RESULT_OK) {
+      (void)dbmgr_gi_set_exec_time_limit_msec(gi_ptr, 12345);
+      break;
+    }
+    if (done == true) {
+      break;
+    }
+    // Let the creator run (needed under valgrind)
+    sched_yield();
+  }
+
+  return NULL;
+}
+
+void test_dbmgr_gi_create_group_concurrent_update(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  char group_id[32];
+  dbmgr_group_info_t gi_ptr = NULL;
+  dbmgr_group_info_t db_gi_ptr = NULL;
+  pthread_t thd;
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = s_dbmgr_group_info_initialize();
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  for (int i = 0; i < S_CREATE_LOOP_NUM; i++) {
+    snprintf(group_id, sizeof(group_id), "test-group-%d", i);
+
+    // create the group while another thread updates it
+    s_set_create_done(false);
+    TEST_ASSERT_EQUAL(0, pthread_create(&thd, NULL, s_concurrent_find_and_set_group, group_id));
+    rc = dbmgr_gi_create_group(group_id, 100, 0, &gi_ptr);
+    s_set_create_done(true);
+    TEST_ASSERT_EQUAL(0, pthread_join(thd, NULL));
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+
+    // memory and DB hold the same values
+    rc = s_dbmgr_db_group_info_select(group_id, &db_gi_ptr);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL_UINT64(12345, gi_ptr->exec_time_limit_msec);
+    TEST_ASSERT_EQUAL_UINT64(gi_ptr->exec_time_limit_msec, db_gi_ptr->exec_time_limit_msec);
+    TEST_ASSERT_EQUAL_INT64(gi_ptr->update_time, db_gi_ptr->update_time);
+    s_dbmgr_group_info_destroy(db_gi_ptr);
+    db_gi_ptr = NULL;
+  }
+
+  // finalize
+  s_dbmgr_group_info_finalize();
+
+  s_dbmgr_db_finalize();
+  TEST_ASSERT_NULL(sqc_rpc_sched_db);
+}

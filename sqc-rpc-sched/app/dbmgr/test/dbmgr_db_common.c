@@ -65,6 +65,16 @@
   "    created_time INTEGER NOT NULL DEFAULT 0, " \
   "    update_time INTEGER NOT NULL DEFAULT 0" \
   ");"
+#define SQC_RPC_SCHED_UT_DB_BACKEND_INFO_CREATE_TABLE \
+  "CREATE TABLE IF NOT EXISTS backend_info (" \
+  "    qc_type INTEGER NOT NULL, " \
+  "    kind INTEGER NOT NULL, " \
+  "    info TEXT NOT NULL, " \
+  "    fetched_time INTEGER NOT NULL DEFAULT 0, " \
+  "    created_time INTEGER NOT NULL DEFAULT 0, " \
+  "    update_time INTEGER NOT NULL DEFAULT 0, " \
+  "    PRIMARY KEY (qc_type, kind)" \
+  ");"
 
 /*
  * Insert default records
@@ -147,6 +157,17 @@ void create_db_files(const char *label) {
       sqlite3_finalize(stmt);
       if (rc != SQLITE_DONE) {
         printf("[%s] Failed to create weight_info table: %s\n", label, sqlite3_errmsg(ut_sqc_rpc_sched_db));
+        return;
+      }
+    }
+
+    // Create backend_info table
+    {
+      sqlite3_prepare_v2(ut_sqc_rpc_sched_db, SQC_RPC_SCHED_UT_DB_BACKEND_INFO_CREATE_TABLE, -1, &stmt, NULL);
+      rc = sqlite3_step(stmt);
+      sqlite3_finalize(stmt);
+      if (rc != SQLITE_DONE) {
+        printf("[%s] Failed to create backend_info table: %s\n", label, sqlite3_errmsg(ut_sqc_rpc_sched_db));
         return;
       }
     }

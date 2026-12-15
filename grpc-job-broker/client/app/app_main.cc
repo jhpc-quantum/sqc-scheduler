@@ -39,6 +39,7 @@ s_print_help_main(const char* argv0) {
   std::cout << "  adm-set-user-status            set user status" << std::endl;
   std::cout << "  adm-set-group-exec-time-limit  set group executable time limit" << std::endl;
   std::cout << "  adm-set-user-group-status      set user-group association status" << std::endl;
+  std::cout << "  backend-info                   get backend information" << std::endl;
   std::cout << std::endl;
   std::cout << "Try '" << prog << " SUB-COMMAND --help' for more details"  << std::endl;
 }
@@ -94,6 +95,8 @@ main(int argc, char* argv[]) {
     return do_subcmd_adm_set_group_exec_time_limit(argc, argv, optind);
   } else if (subcmd == "adm-set-user-group-status") {
     return do_subcmd_adm_set_user_group_status(argc, argv, optind);
+  } else if (subcmd == "backend-info") {
+    return do_subcmd_backend_info(argc, argv, optind);
   } else {
     std::cerr << "Invalid sub-command: " << subcmd << std::endl;
     return 1;

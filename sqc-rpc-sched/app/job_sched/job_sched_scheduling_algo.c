@@ -44,6 +44,18 @@ job_sched_scheduling_algo_submit(const dbmgr_job_info_t ji_ptr) {
 
 
 sqc_result_t
-job_sched_scheduling_algo_dispatch(void) {
-  return s_algo->dispatch();
+job_sched_scheduling_algo_select_next(uint8_t min_priority, dbmgr_job_info_t *ji_ptr) {
+  return s_algo->select_next(min_priority, ji_ptr);
+}
+
+
+sqc_result_t
+job_sched_scheduling_algo_requeue(const dbmgr_job_info_t ji_ptr) {
+  return s_algo->requeue(ji_ptr);
+}
+
+
+bool
+job_sched_scheduling_algo_has_queued(uint8_t min_priority) {
+  return s_algo->has_queued(min_priority);
 }

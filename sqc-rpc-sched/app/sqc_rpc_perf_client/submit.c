@@ -252,7 +252,7 @@ subcmd_submit_main(int argc, char *argv[], int arg_index) {
   char *qprogram = NULL;
   sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_UNKNOWN;
   size_t shots = 0u;
-  sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_UNKNOWN;
   sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NONE;
   const char *remark = default_remark;
   char *arg = NULL;
@@ -315,13 +315,13 @@ subcmd_submit_main(int argc, char *argv[], int arg_index) {
   }
 
   if (unlikely(sqc_rpc_sched_qc_type_from_string(argv[arg_index], &qc_type) == false)) {
-    fprintf(stderr, "invalid value for QC_TYPE: %s\n", opt_value);
+    fprintf(stderr, "invalid value for QC_TYPE: %s\n", argv[arg_index]);
     ret = SQC_RESULT_INVALID_ARGS;
     goto end;
   }
 
   if (unlikely(parse_uint8(argv[arg_index + 1], &priority) == false)) {
-    fprintf(stderr, "invalid PRIORITY: %s\n", argv[arg_index]);
+    fprintf(stderr, "invalid PRIORITY: %s\n", argv[arg_index + 1]);
     ret = SQC_RESULT_INVALID_ARGS;
     goto end;
   }

@@ -8,6 +8,7 @@
 #include "dbmgr_user_group_info.c"
 #include "dbmgr_job_info.c"
 #include "dbmgr_weight_info.c"
+#include "dbmgr_backend_info.c"
 
 typedef struct dbmgr_thread_record {
   struct sqc_thread_record thd_;
@@ -233,7 +234,8 @@ s_dbmgr_initialize(int argc, const char *const argv[], void *extarg,
       (ret = s_dbmgr_group_info_initialize()) != SQC_RESULT_OK ||
       (ret = s_dbmgr_user_group_info_initialize()) != SQC_RESULT_OK ||
       (ret = s_dbmgr_job_info_initialize()) != SQC_RESULT_OK ||
-      (ret = s_dbmgr_weight_info_initialize()) != SQC_RESULT_OK) {
+      (ret = s_dbmgr_weight_info_initialize()) != SQC_RESULT_OK ||
+      (ret = s_dbmgr_backend_info_initialize()) != SQC_RESULT_OK) {
     sqc_perror(ret);
   }
 
@@ -336,6 +338,7 @@ static void
 s_dbmgr_finalize(void) {
   sqc_msg_debug(5, "called.\n");
 
+  s_dbmgr_backend_info_finalize();
   s_dbmgr_weight_info_finalize();
   s_dbmgr_job_info_finalize();
   s_dbmgr_user_group_info_finalize();

@@ -188,16 +188,21 @@ dbmgr_ui_create_user(const char *user_id, dbmgr_user_info_t *ui_ptr) {
   if (likely(ui_ptr != NULL && user_id != NULL && IS_VALID_STRING(user_id) == true)) {
     rc = s_dbmgr_user_info_record_create(user_id, ui_ptr);
     if (rc == SQC_RESULT_OK) {
-      rc = s_dbmgr_user_info_record_add(*ui_ptr);
-      if (rc == SQC_RESULT_OK) {
-        rc = dbmgr_db_user_info_insert_record((*ui_ptr)->user_id, (*ui_ptr)->role_type, (*ui_ptr)->status,
-                                              (*ui_ptr)->created_time, (*ui_ptr)->update_time);
-        if (rc != SQC_RESULT_OK) {
-          sqc_msg_error("Failed to Insert User record: %s\n", sqc_error_get_string(rc));
+      // Hold the record lock until INSERT so others cannot update it first
+      s_dbmgr_user_info_record_wlock(*ui_ptr);
+      {
+        rc = s_dbmgr_user_info_record_add(*ui_ptr);
+        if (rc == SQC_RESULT_OK) {
+          rc = dbmgr_db_user_info_insert_record((*ui_ptr)->user_id, (*ui_ptr)->role_type, (*ui_ptr)->status,
+                                                (*ui_ptr)->created_time, (*ui_ptr)->update_time);
+          if (rc != SQC_RESULT_OK) {
+            sqc_msg_error("Failed to Insert User record: %s\n", sqc_error_get_string(rc));
+          }
+        } else {
+          sqc_msg_error("Failed to add User record: %s\n", sqc_error_get_string(rc));
         }
-      } else {
-        sqc_msg_error("Failed to add User record: %s\n", sqc_error_get_string(rc));
       }
+      s_dbmgr_user_info_record_unlock(*ui_ptr);
     } else {
       sqc_msg_error("Failed to create User record: %s\n", sqc_error_get_string(rc));
     }
@@ -310,12 +315,12 @@ dbmgr_ui_set_user_role_type(const dbmgr_user_info_t ui_ptr, const sqc_rpc_sched_
     {
       ui_ptr->role_type = role_type;
       ui_ptr->update_time = sqc_chrono_now();
+
+      // Update DB under the record lock to keep DB in sync with memory
+      (void)dbmgr_db_user_info_update_role_type(ui_ptr->user_id, ui_ptr->role_type,
+                                                ui_ptr->update_time);
     }
     s_dbmgr_user_info_record_unlock(ui_ptr);
-
-    // Update DB
-    (void)dbmgr_db_user_info_update_role_type(ui_ptr->user_id, ui_ptr->role_type,
-                                              ui_ptr->update_time);
 
     return SQC_RESULT_OK;
   } else {
@@ -365,12 +370,12 @@ dbmgr_ui_set_user_enabled(const dbmgr_user_info_t ui_ptr) {
     {
       ui_ptr->status = SQC_RPC_SCHED_USER_STATUS_ENABLED;
       ui_ptr->update_time = sqc_chrono_now();
+
+      // Update DB under the record lock to keep DB in sync with memory
+      (void)dbmgr_db_user_info_update_status(ui_ptr->user_id, ui_ptr->status,
+                                             ui_ptr->update_time);
     }
     s_dbmgr_user_info_record_unlock(ui_ptr);
-
-    // Update DB
-    (void)dbmgr_db_user_info_update_status(ui_ptr->user_id, ui_ptr->status,
-                                           ui_ptr->update_time);
 
     return SQC_RESULT_OK;
   } else {
@@ -386,12 +391,12 @@ dbmgr_ui_set_user_disabled(const dbmgr_user_info_t ui_ptr) {
     {
       ui_ptr->status = SQC_RPC_SCHED_USER_STATUS_DISABLED;
       ui_ptr->update_time = sqc_chrono_now();
+
+      // Update DB under the record lock to keep DB in sync with memory
+      (void)dbmgr_db_user_info_update_status(ui_ptr->user_id, ui_ptr->status,
+                                             ui_ptr->update_time);
     }
     s_dbmgr_user_info_record_unlock(ui_ptr);
-
-    // Update DB
-    (void)dbmgr_db_user_info_update_status(ui_ptr->user_id, ui_ptr->status,
-                                           ui_ptr->update_time);
 
     return SQC_RESULT_OK;
   } else {

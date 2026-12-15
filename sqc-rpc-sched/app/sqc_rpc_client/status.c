@@ -73,7 +73,8 @@ s_subcmd_status(const char *server, bool prefer_ipv4, rpc_auth_method_t auth_met
             break;
           } else if (status == SQC_RPC_SCHED_JOB_STATUS_CREATED ||
                      status == SQC_RPC_SCHED_JOB_STATUS_QUEUED ||
-                     status == SQC_RPC_SCHED_JOB_STATUS_RUNNING) {
+                     status == SQC_RPC_SCHED_JOB_STATUS_RUNNING ||
+                     status == SQC_RPC_SCHED_JOB_STATUS_PREEMPTING) {
             if (wait_completion == true) {
               printf("\n");
               sleep(sleep_interval);

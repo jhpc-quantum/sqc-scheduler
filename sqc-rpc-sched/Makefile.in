@@ -25,7 +25,7 @@ distclean::	clean
 	$(RM) -r ./tools/unity/* ./tools/unity/.??*
 	$(RM) config.* mk/vars.mk mk/doxygen.conf ./libtool \
 		mk/changeincludes mk/changename mk/initdepend \
-		mk/genutdriver.sh mk/ut-init.sh \
+		mk/genutrunner.sh mk/ut-init.sh \
 		framework/include/sqc_ecode.h \
 		framework/lib/ecode.c \
 		mk/dpdk.mk mk/DPDK-build/Makefile \

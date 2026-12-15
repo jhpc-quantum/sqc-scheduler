@@ -113,6 +113,27 @@
   "  update_time=? " \
   "WHERE" \
   "  job_id=? "
+#define SQC_RPC_SCHED_DB_JOB_INFO_UPDATE_REQUEUED_STATUS \
+  "UPDATE" \
+  "  job_info " \
+  "SET" \
+  "  status=?, " \
+  "  qc_job_id=NULL, " \
+  "  result=NULL, " \
+  "  exec_time_msec=0, " \
+  "  running_time=0, " \
+  "  queued_time=?, " \
+  "  update_time=? " \
+  "WHERE" \
+  "  job_id=? "
+#define SQC_RPC_SCHED_DB_JOB_INFO_UPDATE_PREEMPTING_STATUS \
+  "UPDATE" \
+  "  job_info " \
+  "SET" \
+  "  status=?, " \
+  "  update_time=? " \
+  "WHERE" \
+  "  job_id=? "
 #define SQC_RPC_SCHED_DB_JOB_INFO_UPDATE_RUNNING_STATUS \
   "UPDATE" \
   "  job_info " \
@@ -223,6 +244,22 @@
   "  update_time=? " \
   "WHERE " \
   "  priority=?;"
+
+// backend_info SQL template
+#define SQC_RPC_SCHED_DB_BACKEND_INFO_SELECT_ALL \
+  "SELECT qc_type, kind, info, fetched_time, created_time, update_time FROM backend_info;"
+#define SQC_RPC_SCHED_DB_BACKEND_INFO_SELECT \
+  "SELECT qc_type, kind, info, fetched_time, created_time, update_time " \
+  "FROM backend_info WHERE qc_type=? AND kind=?;"
+#define SQC_RPC_SCHED_DB_BACKEND_INFO_UPSERT \
+  "INSERT INTO " \
+  "  backend_info (qc_type, kind, info, fetched_time, created_time, update_time) " \
+  "VALUES " \
+  "  (?, ?, ?, ?, ?, ?) " \
+  "ON CONFLICT(qc_type, kind) DO UPDATE SET " \
+  "  info=excluded.info, " \
+  "  fetched_time=excluded.fetched_time, " \
+  "  update_time=excluded.update_time;"
 
 static sqlite3 *sqc_rpc_sched_db = NULL;
 static sqc_mutex_t db_lck = NULL;
@@ -702,6 +739,81 @@ s_dbmgr_weight_info_destroy(dbmgr_weight_info_t wi_ptr) {
   }
 
   free((void *) wi_ptr);
+}
+
+
+static inline sqc_result_t
+s_dbmgr_backend_info_create_from_db(const sqc_rpc_sched_qc_type_t qc_type,
+                                    const sqc_rpc_sched_backend_info_kind_t kind,
+                                    const char *info, const size_t info_len,
+                                    const sqc_chrono_t fetched_time,
+                                    const sqc_chrono_t created_time,
+                                    const sqc_chrono_t update_time,
+                                    dbmgr_backend_info_t *bi_ptr) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+
+  if (likely(bi_ptr != NULL && info != NULL)) {
+    if (info_len > SQC_RPC_SCHED_BACKEND_INFO_MAX_SIZE) {
+      return SQC_RESULT_TOO_LONG;
+    }
+
+    *bi_ptr = (dbmgr_backend_info_t) malloc(sizeof(dbmgr_backend_info_record));
+    if (*bi_ptr != NULL) {
+      (*bi_ptr)->rwlck_ = NULL;
+      if ((rc = sqc_rwlock_create(&((*bi_ptr)->rwlck_))) != SQC_RESULT_OK) {
+        goto error;
+      }
+
+      memcpy((*bi_ptr)->info, info, info_len);
+      (*bi_ptr)->info[info_len] = '\0';
+      (*bi_ptr)->info_len = info_len;
+
+      (*bi_ptr)->qc_type = qc_type;
+
+      (*bi_ptr)->kind = kind;
+
+      (*bi_ptr)->fetched_time = fetched_time;
+
+      (*bi_ptr)->created_time = created_time;
+      (*bi_ptr)->update_time = update_time;
+
+      return SQC_RESULT_OK;
+    } else {
+      rc = SQC_RESULT_NO_MEMORY;
+      goto error;
+    }
+  } else {
+    return SQC_RESULT_INVALID_ARGS;
+  }
+
+error:
+  if (*bi_ptr != NULL) {
+    if ((*bi_ptr)->rwlck_ != NULL) {
+      sqc_rwlock_destroy(&(*bi_ptr)->rwlck_);
+    }
+    free((void *) *bi_ptr);
+    *bi_ptr = NULL;
+  }
+  return rc;
+}
+
+
+static inline void
+s_dbmgr_backend_info_destroy(dbmgr_backend_info_t bi_ptr) {
+  if (bi_ptr != NULL) {
+    if (bi_ptr->rwlck_ != NULL) {
+      (void)sqc_rwlock_destroy(&(bi_ptr->rwlck_));
+    }
+  }
+
+  free((void *) bi_ptr);
+}
+
+
+static inline uint64_t
+s_dbmgr_backend_info_key(const sqc_rpc_sched_qc_type_t qc_type,
+                         const sqc_rpc_sched_backend_info_kind_t kind) {
+  return ((uint64_t)(uint32_t)qc_type << 32) | (uint64_t)(uint32_t)kind;
 }
 
 
@@ -1959,6 +2071,77 @@ s_dbmgr_db_job_info_update_queued_status(const char *job_id, const int64_t queue
 }
 
 
+/* PREEMPTING -> QUEUED: also clear what the preempted run left */
+static inline sqc_result_t
+s_dbmgr_db_job_info_update_requeued_status(const char *job_id, const int64_t queued_time,
+                                           const int64_t update_time) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  int db_rc;
+  sqlite3_stmt *stmt;
+
+  s_lock_db();
+  {
+    sqlite3_prepare_v2(sqc_rpc_sched_db, SQC_RPC_SCHED_DB_JOB_INFO_UPDATE_REQUEUED_STATUS, -1, &stmt, NULL);
+    sqlite3_bind_int(stmt, 1, SQC_RPC_SCHED_JOB_STATUS_QUEUED);
+    sqlite3_bind_int64(stmt, 2, queued_time);
+    sqlite3_bind_int64(stmt, 3, update_time);
+    sqlite3_bind_text(stmt, 4, job_id, -1, SQLITE_STATIC);
+
+    db_rc = sqlite3_step(stmt);
+    if (db_rc == SQLITE_DONE) {
+      // Target record not found
+      if (sqlite3_changes(sqc_rpc_sched_db) == 0) {
+        sqc_msg_warning("No job_info record updated(QUEUED, requeued): job_id=%s\n", job_id);
+      }
+      rc = SQC_RESULT_OK;
+    } else {
+      sqc_msg_error("Failed to UPDATE job status(QUEUED, requeued): job_id=%s, err_msg=%s\n",
+                    job_id, sqlite3_errmsg(sqc_rpc_sched_db));
+      rc = SQC_RESULT_ANY_RUNTIME_ERROR;
+    }
+
+    sqlite3_finalize(stmt);
+  }
+  s_unlock_db();
+
+  return rc;
+}
+
+
+static inline sqc_result_t
+s_dbmgr_db_job_info_update_preempting_status(const char *job_id, const int64_t update_time) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  int db_rc;
+  sqlite3_stmt *stmt;
+
+  s_lock_db();
+  {
+    sqlite3_prepare_v2(sqc_rpc_sched_db, SQC_RPC_SCHED_DB_JOB_INFO_UPDATE_PREEMPTING_STATUS, -1, &stmt, NULL);
+    sqlite3_bind_int(stmt, 1, SQC_RPC_SCHED_JOB_STATUS_PREEMPTING);
+    sqlite3_bind_int64(stmt, 2, update_time);
+    sqlite3_bind_text(stmt, 3, job_id, -1, SQLITE_STATIC);
+
+    db_rc = sqlite3_step(stmt);
+    if (db_rc == SQLITE_DONE) {
+      // Target record not found
+      if (sqlite3_changes(sqc_rpc_sched_db) == 0) {
+        sqc_msg_warning("No job_info record updated(PREEMPTING): job_id=%s\n", job_id);
+      }
+      rc = SQC_RESULT_OK;
+    } else {
+      sqc_msg_error("Failed to UPDATE job status(PREEMPTING): job_id=%s, err_msg=%s\n",
+                    job_id, sqlite3_errmsg(sqc_rpc_sched_db));
+      rc = SQC_RESULT_ANY_RUNTIME_ERROR;
+    }
+
+    sqlite3_finalize(stmt);
+  }
+  s_unlock_db();
+
+  return rc;
+}
+
+
 static inline sqc_result_t
 s_dbmgr_db_job_info_update_running_status(const char *job_id, const int64_t running_time,
                                           const int64_t update_time) {
@@ -2606,6 +2789,168 @@ s_dbmgr_db_weight_info_update_weight(const uint8_t priority, const uint64_t weig
 
 
 /*
+ * backend information
+ */
+// For Unit Test Use Only
+static inline sqc_result_t
+s_dbmgr_db_backend_info_select(const sqc_rpc_sched_qc_type_t target_qc_type,
+                               const sqc_rpc_sched_backend_info_kind_t target_kind,
+                               dbmgr_backend_info_t *bi_ptr) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  int db_rc;
+  sqlite3_stmt *stmt;
+
+  s_lock_db();
+  {
+    sqlite3_prepare_v2(sqc_rpc_sched_db, SQC_RPC_SCHED_DB_BACKEND_INFO_SELECT, -1, &stmt, NULL);
+    sqlite3_bind_int(stmt, 1, (int)target_qc_type);
+    sqlite3_bind_int(stmt, 2, (int)target_kind);
+
+    db_rc = sqlite3_step(stmt);
+    if (db_rc == SQLITE_ROW) {
+      // Only one record can be retrieved
+      // because the primary key is specified in the condition
+      const int qc_type = sqlite3_column_int(stmt, 0);
+      const int kind = sqlite3_column_int(stmt, 1);
+      const char *info = (const char *) sqlite3_column_text(stmt, 2);
+      const int info_len = sqlite3_column_bytes(stmt, 2);
+      const int64_t fetched_time = sqlite3_column_int64(stmt, 3);
+      const int64_t created_time = sqlite3_column_int64(stmt, 4);
+      const int64_t update_time = sqlite3_column_int64(stmt, 5);
+      rc = s_dbmgr_backend_info_create_from_db((sqc_rpc_sched_qc_type_t)qc_type,
+                                               (sqc_rpc_sched_backend_info_kind_t)kind,
+                                               info, (size_t)info_len, fetched_time,
+                                               created_time, update_time, bi_ptr);
+      if (rc != SQC_RESULT_OK) {
+        sqc_msg_error("Failed to create backend_info record: qc_type=%d, kind=%d, err_msg=%s\n",
+                      qc_type, kind, sqc_error_get_string(rc));
+      }
+    } else if (db_rc == SQLITE_DONE) {
+      sqc_msg_info("backend_info record not found: qc_type=%d, kind=%d\n",
+                   (int)target_qc_type, (int)target_kind);
+      rc = SQC_RESULT_NOT_FOUND;
+    } else {
+      sqc_msg_error("Failed to SELECT backend_info record: %s\n", sqlite3_errmsg(sqc_rpc_sched_db));
+      rc = SQC_RESULT_ANY_RUNTIME_ERROR;
+    }
+
+    sqlite3_finalize(stmt);
+  }
+  s_unlock_db();
+
+  return rc;
+}
+
+
+static inline sqc_result_t
+s_dbmgr_db_backend_info_deserialize_all(sqc_hashmap_t *backend_info_hashmap) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  sqlite3_stmt *stmt = NULL;
+  int db_rc;
+
+  if (backend_info_hashmap == NULL) {
+    return SQC_RESULT_INVALID_ARGS;
+  }
+
+  s_lock_db();
+  {
+    sqlite3_prepare_v2(sqc_rpc_sched_db, SQC_RPC_SCHED_DB_BACKEND_INFO_SELECT_ALL, -1, &stmt, NULL);
+    while ((db_rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+      dbmgr_backend_info_t bi_ptr = NULL;
+      void *add_val;
+      const int qc_type = sqlite3_column_int(stmt, 0);
+      const int kind = sqlite3_column_int(stmt, 1);
+      const char *info = (const char *) sqlite3_column_text(stmt, 2);
+      const int info_len = sqlite3_column_bytes(stmt, 2);
+      const int64_t fetched_time = sqlite3_column_int64(stmt, 3);
+      const int64_t created_time = sqlite3_column_int64(stmt, 4);
+      const int64_t update_time = sqlite3_column_int64(stmt, 5);
+
+      rc = s_dbmgr_backend_info_create_from_db((sqc_rpc_sched_qc_type_t)qc_type,
+                                               (sqc_rpc_sched_backend_info_kind_t)kind,
+                                               info, (size_t)info_len, fetched_time,
+                                               created_time, update_time, &bi_ptr);
+      if (rc == SQC_RESULT_OK) {
+        sqc_msg_debug(5, "DB(backend_info) -> Hashmap qc_type=%d, kind=%d\n", qc_type, kind);
+      } else {
+        sqc_msg_error("Failed to create backend_info record: qc_type=%d, kind=%d, err_msg=%s\n",
+                      qc_type, kind, sqc_error_get_string(rc));
+        rc = SQC_RESULT_ANY_RUNTIME_ERROR;
+        break;
+      }
+
+      // Pass a copy since sqc_hashmap_add() overwrites it with the old value
+      add_val = bi_ptr;
+      rc = sqc_hashmap_add(backend_info_hashmap,
+                           (void *)(uintptr_t)s_dbmgr_backend_info_key(bi_ptr->qc_type,
+                                                                       bi_ptr->kind),
+                           &add_val, false);
+      if (rc != SQC_RESULT_OK) {
+        sqc_msg_error("Failed to add to backend_info Hashmap: qc_type=%d, kind=%d\n",
+                      qc_type, kind);
+        s_dbmgr_backend_info_destroy(bi_ptr);
+        rc = SQC_RESULT_ANY_RUNTIME_ERROR;
+        break;
+      }
+    }
+
+    if (db_rc == SQLITE_DONE) {
+      rc = SQC_RESULT_OK;
+    } else if (db_rc != SQLITE_ROW) {
+      // Exited via break: already logged
+      sqc_msg_error("Failed to SELECT backend_info record: %s\n", sqlite3_errmsg(sqc_rpc_sched_db));
+      rc = SQC_RESULT_ANY_RUNTIME_ERROR;
+    }
+
+    sqlite3_finalize(stmt);
+  }
+  s_unlock_db();
+
+  return rc;
+}
+
+
+static inline sqc_result_t
+s_dbmgr_db_backend_info_upsert_record(const sqc_rpc_sched_qc_type_t qc_type,
+                                      const sqc_rpc_sched_backend_info_kind_t kind,
+                                      const char *info, const int64_t fetched_time,
+                                      const int64_t created_time, const int64_t update_time) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  sqlite3_stmt *stmt = NULL;
+  int db_rc;
+
+  if (info == NULL) {
+    return SQC_RESULT_INVALID_ARGS;
+  }
+
+  s_lock_db();
+  {
+    sqlite3_prepare_v2(sqc_rpc_sched_db, SQC_RPC_SCHED_DB_BACKEND_INFO_UPSERT, -1, &stmt, NULL);
+    sqlite3_bind_int(stmt, 1, (int)qc_type);
+    sqlite3_bind_int(stmt, 2, (int)kind);
+    sqlite3_bind_text(stmt, 3, info, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(stmt, 4, fetched_time);
+    sqlite3_bind_int64(stmt, 5, created_time);
+    sqlite3_bind_int64(stmt, 6, update_time);
+
+    db_rc = sqlite3_step(stmt);
+    if (db_rc == SQLITE_DONE) {
+      rc = SQC_RESULT_OK;
+    } else {
+      sqc_msg_error("Failed to UPSERT backend_info: qc_type=%d, kind=%d, err_msg=%s\n",
+                    (int)qc_type, (int)kind, sqlite3_errmsg(sqc_rpc_sched_db));
+      rc = SQC_RESULT_ANY_RUNTIME_ERROR;
+    }
+
+    sqlite3_finalize(stmt);
+  }
+  s_unlock_db();
+
+  return rc;
+}
+
+
+/*
  * export
  */
 
@@ -2633,6 +2978,11 @@ dbmgr_db_job_info_deserialize_all(sqc_hashmap_t *job_info_hashmap) {
 sqc_result_t
 dbmgr_db_weight_info_deserialize_all(sqc_hashmap_t *weight_info_hashmap) {
   return s_dbmgr_db_weight_info_deserialize_all(weight_info_hashmap);
+}
+
+sqc_result_t
+dbmgr_db_backend_info_deserialize_all(sqc_hashmap_t *backend_info_hashmap) {
+  return s_dbmgr_db_backend_info_deserialize_all(backend_info_hashmap);
 }
 
 sqc_result_t
@@ -2736,9 +3086,20 @@ dbmgr_db_job_info_update_queued_status(const char *job_id, const int64_t queued_
 }
 
 sqc_result_t
+dbmgr_db_job_info_update_requeued_status(const char *job_id, const int64_t queued_time,
+                                         const int64_t update_time) {
+  return s_dbmgr_db_job_info_update_requeued_status(job_id, queued_time, update_time);
+}
+
+sqc_result_t
 dbmgr_db_job_info_update_running_status(const char *job_id, const int64_t running_time,
                                         const int64_t update_time) {
   return s_dbmgr_db_job_info_update_running_status(job_id, running_time, update_time);
+}
+
+sqc_result_t
+dbmgr_db_job_info_update_preempting_status(const char *job_id, const int64_t update_time) {
+  return s_dbmgr_db_job_info_update_preempting_status(job_id, update_time);
 }
 
 sqc_result_t
@@ -2821,3 +3182,14 @@ dbmgr_db_weight_info_update_weight(const uint8_t priority, const uint64_t weight
   return s_dbmgr_db_weight_info_update_weight(priority, weight, update_time);
 }
 
+/*
+ * backend_info
+ */
+sqc_result_t
+dbmgr_db_backend_info_upsert_record(const sqc_rpc_sched_qc_type_t qc_type,
+                                    const sqc_rpc_sched_backend_info_kind_t kind,
+                                    const char *info, const int64_t fetched_time,
+                                    const int64_t created_time, const int64_t update_time) {
+  return s_dbmgr_db_backend_info_upsert_record(qc_type, kind, info, fetched_time,
+                                               created_time, update_time);
+}

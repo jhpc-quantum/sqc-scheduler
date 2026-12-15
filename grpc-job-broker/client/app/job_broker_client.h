@@ -70,6 +70,10 @@ public:
   adm_set_user_group_status(const std::string& user_id, const std::string& group_id, bool enabled,
                             adm_set_user_group_status_reply& reply);
 
+  // Sends 'backend_info' request.
+  grpc::Status
+  backend_info(backend_info_kind_t kind, backend_info_reply& reply);
+
 private:
   std::unique_ptr<job_broker::Stub> stub_;
   const std::string token_;
