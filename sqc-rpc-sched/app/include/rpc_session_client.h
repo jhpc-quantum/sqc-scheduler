@@ -513,39 +513,4 @@ rpc_session_client_adm_set_group_exec_time_limit(rpc_session_client_t *rpc_sessi
                                                  const char *group_id, uint64_t exec_time_limit,
                                                  sqc_result_t *code, char **msg);
 
-///
-/// @brief   Get information of the backend the scheduler uses.
-///
-/// @param[in]     rpc_session  An RPC session for client.
-/// @param[in]     kind         Kind of backend information.
-/// @param[out]    code         A result code of the request the scheduler returns.
-/// @param[out]    msg          A message about the result the scheduler reports.
-/// @param[out]    info         Backend information (JSON).
-///
-/// @retval SQC_RESULT_OK               Succeeded.
-/// @retval SQC_RESULT_POSIX_API_ERROR  Failed, communication error.
-/// @retval SQC_RESULT_NO_MEMORY        Failed, no memory.
-/// @retval SQC_RESULT_INVALID_ARGS     Failed, invalid arguments.
-/// @retval SQC_RESULT_INVALID_OBJECT   Failed, received an unexpected reply from the scheduler.
-/// @retval SQC_RESULT_EOF              Failed, the RPC session has closed.
-/// @retval SQC_RESULT_DISABLED_USER    Failed, the RPC message is issued by an disabled user.
-/// @retval SQC_RESULT_UNSUPPORTED      Failed, the backend does not support the request.
-/// @retval SQC_RESULT_ANY_FAILURES     Failed, any other reason.
-///
-/// @details The function <tt>rpc_session_client_backend_info()</tt> gets configuration or
-/// properties of the backend the scheduler uses.
-/// Upon success, <tt>*code</tt>, <tt>*msg</tt> and <tt>*info</tt> are set respectively.
-///
-/// Note that <tt>*code</tt> may indicate an error even when the function returns
-/// \c SQC_RESULT_OK.  The return value from this function represents whether
-/// communication with the scheduler is succeeded, while <tt>*code</tt> represents
-/// a result code of the request returned from the scheduler.
-///
-/// \c msg and \c info must be freed by the caller.
-///
-sqc_result_t
-rpc_session_client_backend_info(rpc_session_client_t *rpc_session,
-                                sqc_rpc_sched_backend_info_kind_t kind,
-                                sqc_result_t *code, char **msg, char **info);
-
 __END_DECLS

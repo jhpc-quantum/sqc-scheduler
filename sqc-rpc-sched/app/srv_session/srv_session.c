@@ -177,7 +177,7 @@ s_srvsession_thd_create(srvsession_thread_t *tptr, sqc_chrono_t interval) {
                                            s_srvsession_thd_main,
                                            s_srvsession_thd_finalize,
                                            s_srvsession_thd_freeup,
-                                           "srv_sess_thd",
+                                           "srvsession_thread",
                                            NULL)) == SQC_RESULT_OK) {
       (*tptr)->rwlck_ = NULL;
       if ((ret = sqc_rwlock_create(&((*tptr)->rwlck_))) == SQC_RESULT_OK) {

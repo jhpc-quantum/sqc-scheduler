@@ -1,7 +1,0 @@
-# Export only the C API in rexapis.h
-{
-  global:
-    rexapis_*;
-  local:
-    *;
-};

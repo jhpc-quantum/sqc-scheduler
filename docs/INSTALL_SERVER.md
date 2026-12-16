@@ -21,12 +21,6 @@ $ export SQC_HOME=${SQC_HOME:-${HOME}/.local}
 
 ## DB Setting
 
-The DB scripts use `EXTERNAL_ROOT` (default: `${HOME}/.local`), not `SQC_HOME`.
-If you changed `SQC_HOME`, set `EXTERNAL_ROOT` to the same directory.
-```
-$ export EXTERNAL_ROOT=${SQC_HOME}
-```
-
 1.Create DB files and tables
 
 By default, WAL (Write-Ahead Logging) journal mode is enabled. To skip WAL mode, use the `--no-wal` option.
@@ -48,14 +42,6 @@ Add the user name required by your authentication method to the scheduler DB.
 $ ./scripts/db-util.sh user add <USER_ID> general enable
 ```
 
-3.Add the user to a group
-
-A user must belong to the group used for job submission.
-If no group is specified on the client side, the `default` group is used.
-```
-$ ./scripts/db-util.sh user_group add <USER_ID> default enable
-```
-
 ### User names to add by authentication method
 
 #### MUNGE
@@ -72,7 +58,6 @@ Example:
 Add the user name to the scheduler DB using `db-util.sh`.
 ```
 $ ./scripts/db-util.sh user add "dcaf1157-954c-442b-b26f-5597d98c6621" general enable
-$ ./scripts/db-util.sh user_group add "dcaf1157-954c-442b-b26f-5597d98c6621" default enable
 ```
 
 #### Mutual TLS
@@ -87,7 +72,6 @@ $ openssl x509 -text -in client.crt | grep 'Subject:'
 Add the user name to the scheduler DB using `db-util.sh`.
 ```
 $ ./scripts/db-util.sh user add "C = JP, ST = Tokyo, O = Example, CN = Alice" general enable
-$ ./scripts/db-util.sh user_group add "C = JP, ST = Tokyo, O = Example, CN = Alice" default enable
 ```
 
 ## Authentication-specific Settings
@@ -237,7 +221,7 @@ $ export SQC_LOG_LEVEL=1
 ```
 
 - Log debug level(default: 0)
-Debug logs with values less than or equal to the specified value are output.
+Logs with values smaller than the specified value are output.
 
 Example:
 ```
@@ -256,10 +240,12 @@ $ export SQC_LOG_ROTATESIZE=10M
 ## Start SQC Scheduler
 
 ```
-$ ${SQC_HOME}/bin/sqc_rpc_sched 0.0.0.0:30001 0.0.0.0:30002 slurm-rest
+$ ${SQC_HOME}/bin/sqc_rpc_sched 0.0.0.0:30001 0.0.0.0:30002 rqc-rest
 ```
+
+where `<RUN_USER>` is a user for running the SQC scheduler.
 
 `0.0.0.0:30001` and `0.0.0.0:30002` are addresses and ports that the RPC scheduler listens on for simple TCP RPC and for gRPC.
 Even if you don't plan to use one protocol, you still need to specify a listen address and a port for both protocols.
 
-`slurm-rest` is type of QC the SQC scheduler services for.
+`rqc-rest` is type of QC the SQC scheduler services for.

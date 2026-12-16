@@ -194,19 +194,6 @@ s_handle_adm_set_user_group_status(const char* token, const char* user_id, const
 }
 
 //
-// Dummy implementation of backend_info.
-//
-static int64_t
-s_handle_backend_info(const char* token, int32_t kind, char** info, char** reply_msg) {
-  (void) token;
-  (void) kind;
-
-  *info = strdup("{}");
-  *reply_msg = NULL;
-  return (*info != NULL) ? RESULT_OK : RESULT_ANY_FAILURES;
-}
-
-//
 // Prints help message to standard out.
 //
 static void
@@ -262,7 +249,6 @@ int main(int argc, char* argv[]) {
   job_broker_handlers.adm_set_user_status = s_handle_adm_set_user_status;
   job_broker_handlers.adm_set_group_exec_time_limit = s_handle_adm_set_group_exec_time_limit;
   job_broker_handlers.adm_set_user_group_status = s_handle_adm_set_user_group_status;
-  job_broker_handlers.backend_info = s_handle_backend_info;
 
   job_broker_set_log_emitter(job_broker_log_emit_to_stderr);
   if (sqc_job_broker_initialize((void*) argv[optind], conf_dir, &job_broker_handlers,

@@ -12,26 +12,20 @@
 
 #include "dbmgr_db_common.c"
 
-/*
- * selects one job with min_priority 0 and asserts it is the expected one
- */
-static void
-s_assert_select_next(dbmgr_job_info_t expected) {
-  dbmgr_job_info_t ji_ptr = NULL;
-
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_select_next(0, &ji_ptr));
-  TEST_ASSERT_EQUAL_PTR(expected, ji_ptr);
-}
+#define S_STUB_MAX_RECORDS 32
+static int s_stub_invoke_count;
+static dbmgr_job_info_t s_stub_invoked_order[S_STUB_MAX_RECORDS];
 
 /*
- * asserts no job is selected with min_priority
+ * records invocation order so dispatch order can be asserted
  */
-static void
-s_assert_select_next_not_found(uint8_t min_priority) {
-  dbmgr_job_info_t ji_ptr = NULL;
-
-  TEST_ASSERT_EQUAL(SQC_RESULT_NOT_FOUND, s_fair_share_sched_select_next(min_priority, &ji_ptr));
-  TEST_ASSERT_NULL(ji_ptr);
+static sqc_result_t
+s_stub_req_invoker_invoke(const dbmgr_job_info_t ji_ptr) {
+  if ((size_t)s_stub_invoke_count < S_STUB_MAX_RECORDS) {
+    s_stub_invoked_order[s_stub_invoke_count] = ji_ptr;
+  }
+  s_stub_invoke_count++;
+  return SQC_RESULT_OK;
 }
 
 #define S_GROUP_COUNT 10
@@ -59,7 +53,7 @@ typedef struct {
 
 /*
  * shared job fixture for tests 3-6
- * array order == expected select_next() order
+ * array order == expected dispatch() order
  */
 static const s_job_spec_t s_shared_job_specs[] = {
   {"grp0", 9}, {"grp1", 9}, {"grp2", 9},
@@ -78,7 +72,7 @@ s_create_shared_jobs(dbmgr_job_info_t jobs_out[S_SHARED_JOB_COUNT]) {
                       dbmgr_ji_create_job("user1", s_shared_job_specs[i].group_id,
                                           s_shared_job_specs[i].priority, "qprogram-data",
                                           SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                          SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                          SQC_RPC_SCHED_QC_TYPE_RQC_REST,
                                           SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                           "remark", "user-token", &jobs_out[i]));
   }
@@ -87,12 +81,13 @@ s_create_shared_jobs(dbmgr_job_info_t jobs_out[S_SHARED_JOB_COUNT]) {
 static void
 s_enqueue_shared_jobs(dbmgr_job_info_t jobs[S_SHARED_JOB_COUNT]) {
   for (size_t i = 0; i < S_SHARED_JOB_COUNT; i++) {
-    TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(jobs[i]));
-    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(jobs[i]));
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(jobs[i], true));
   }
 }
 
 void setUp(void) {
+  s_stub_invoke_count = 0;
+
   remove_db_files("setUp - fair_share");
   create_db_files("setUp - fair_share");
 
@@ -102,6 +97,7 @@ void setUp(void) {
 }
 
 void tearDown(void) {
+  s_req_invoker_invoke = req_invoker_invoke;
   s_fair_share_sched_priority_contexts_teardown();
   s_initialized = false;
 
@@ -195,7 +191,7 @@ void test_fair_share_sched_finalize_releases_pq_ctx(void) {
 }
 
 /*
- * enqueue() all 11 shared jobs: each stays QUEUED in DB and is put on its
+ * enqueue() all 11 shared jobs: each ends up QUEUED in DB and on its
  * (priority, group) queue
  */
 void test_fair_share_sched_enqueue_puts_job_on_group_queue(void) {
@@ -225,25 +221,31 @@ void test_fair_share_sched_enqueue_puts_job_on_group_queue(void) {
 }
 
 /*
- * one select_next() returns jobs[0] (grp0@priority9:
+ * one dispatch() invokes the stub once, for jobs[0] (grp0@priority9:
  * highest priority, first in ring)
  */
-void test_fair_share_sched_select_next_returns_first_job(void) {
+void test_fair_share_sched_dispatch_invokes_req_invoker_fn(void) {
   dbmgr_job_info_t jobs[S_SHARED_JOB_COUNT];
 
   s_create_shared_jobs(jobs);
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
   s_enqueue_shared_jobs(jobs);
 
+  s_req_invoker_invoke = s_stub_req_invoker_invoke;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_dispatch());
+
+  TEST_ASSERT_EQUAL(1, s_stub_invoke_count);
+
   // grp0@priority9: highest priority, first in ring
-  s_assert_select_next(jobs[0]);
+  TEST_ASSERT_EQUAL_PTR(jobs[0], s_stub_invoked_order[0]);
 }
 
 /*
- * 7 select_next() calls drain priorities 9/6/2 in jobs[0..6] order
+ * 7 dispatches drain priorities 9/6/2 in jobs[0..6] order
  * priority-0 jobs must still be sitting in their queues
  */
-void test_fair_share_sched_select_next_prefers_higher_priority(void) {
+void test_fair_share_sched_dispatch_prefers_higher_priority(void) {
   dbmgr_job_info_t jobs[S_SHARED_JOB_COUNT];
   const size_t higher_priority_count = 7; /* priority 9 (3) + 6 (3) + 2 (1) */
 
@@ -251,8 +253,15 @@ void test_fair_share_sched_select_next_prefers_higher_priority(void) {
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
   s_enqueue_shared_jobs(jobs);
 
+  s_req_invoker_invoke = s_stub_req_invoker_invoke;
+
   for (size_t i = 0; i < higher_priority_count; i++) {
-    s_assert_select_next(jobs[i]);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_dispatch());
+  }
+
+  TEST_ASSERT_EQUAL((int)higher_priority_count, s_stub_invoke_count);
+  for (size_t i = 0; i < higher_priority_count; i++) {
+    TEST_ASSERT_EQUAL_PTR(jobs[i], s_stub_invoked_order[i]);
   }
 
   // the priority-0 jobs must still be untouched
@@ -271,159 +280,31 @@ void test_fair_share_sched_select_next_prefers_higher_priority(void) {
 }
 
 /*
- * 11 select_next() calls match s_shared_job_specs order exactly (priority
+ * 11 dispatches match s_shared_job_specs order exactly (priority
  * descending, round-robin, empty groups skipped)
- * a 12th finds nothing
+ * a 12th invokes nothing
  */
-void test_fair_share_sched_select_next_round_robins_within_priority(void) {
+void test_fair_share_sched_dispatch_round_robins_within_priority(void) {
   dbmgr_job_info_t jobs[S_SHARED_JOB_COUNT];
 
   s_create_shared_jobs(jobs);
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
   s_enqueue_shared_jobs(jobs);
+
+  s_req_invoker_invoke = s_stub_req_invoker_invoke;
 
   for (size_t i = 0; i < S_SHARED_JOB_COUNT; i++) {
-    s_assert_select_next(jobs[i]);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_dispatch());
   }
 
-  /* all queues empty */
-  s_assert_select_next_not_found(0);
-}
-
-/*
- * min_priority 6 selects only priority 9/6 jobs (jobs[0..5])
- * priority 2/0 jobs stay queued and are selected with min_priority 0
- */
-void test_fair_share_sched_select_next_honors_min_priority(void) {
-  dbmgr_job_info_t jobs[S_SHARED_JOB_COUNT];
-  dbmgr_job_info_t ji_ptr = NULL;
-  const size_t min_priority_count = 6; /* priority 9 (3) + 6 (3) */
-
-  s_create_shared_jobs(jobs);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
-  s_enqueue_shared_jobs(jobs);
-
-  for (size_t i = 0; i < min_priority_count; i++) {
-    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_select_next(6, &ji_ptr));
-    TEST_ASSERT_EQUAL_PTR(jobs[i], ji_ptr);
+  TEST_ASSERT_EQUAL((int)S_SHARED_JOB_COUNT, s_stub_invoke_count);
+  for (size_t i = 0; i < S_SHARED_JOB_COUNT; i++) {
+    TEST_ASSERT_EQUAL_PTR(jobs[i], s_stub_invoked_order[i]);
   }
 
-  s_assert_select_next_not_found(6);
-
-  // lower priority jobs are still queued
-  for (size_t i = min_priority_count; i < S_SHARED_JOB_COUNT; i++) {
-    s_assert_select_next(jobs[i]);
-  }
-}
-
-/* requeue(), has_queued(): preempted jobs */
-
-/*
- * creates a job of the group/priority with the creation time, QUEUED in DB
- */
-static dbmgr_job_info_t
-s_create_queued_job(const char *group_id, uint8_t priority, sqc_chrono_t created_time) {
-  dbmgr_job_info_t ji_ptr = NULL;
-
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
-                    dbmgr_ji_create_job("user1", group_id, priority, "qprogram-data",
-                                        SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
-                                        SQC_RPC_SCHED_TRANSPILER_NORMAL,
-                                        "remark", "user-token", &ji_ptr));
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptr));
-  ji_ptr->created_time = created_time;
-
-  return ji_ptr;
-}
-
-/*
- * requeued jobs are selected in creation order, before the groups' jobs of the
- * same priority, and after higher priority jobs; their priority is unchanged
- */
-void test_fair_share_sched_requeue_selected_first_in_creation_order(void) {
-  dbmgr_job_info_t job_new;
-  dbmgr_job_info_t job_old_a;
-  dbmgr_job_info_t job_old_b;
-  dbmgr_job_info_t job_high;
-  uint8_t priority = 0;
-
-  s_create_groups();
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
-
-  // a job submitted after the preempted ones
-  job_new = s_create_queued_job("grp0", 3, 300);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(job_new));
-  job_high = s_create_queued_job("grp1", 5, 400);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(job_high));
-
-  // preempted jobs come back in any order
-  job_old_b = s_create_queued_job("grp2", 3, 200);
-  job_old_a = s_create_queued_job("grp3", 3, 100);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_requeue(job_old_b));
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_requeue(job_old_a));
-
-  TEST_ASSERT_EQUAL_PTR(job_old_a, s_pq_ctx[3].requeue_head->ji_ptr);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_priority(job_old_a, &priority));
-  TEST_ASSERT_EQUAL(3, priority);
-
-  s_assert_select_next(job_high);
-  s_assert_select_next(job_old_a);
-  s_assert_select_next(job_old_b);
-  s_assert_select_next(job_new);
-  s_assert_select_next_not_found(0);
-  TEST_ASSERT_NULL(s_pq_ctx[3].requeue_head);
-}
-
-/* a requeued job with the same creation time goes after the ones already requeued */
-void test_fair_share_sched_requeue_same_created_time_keeps_arrival_order(void) {
-  dbmgr_job_info_t job_first;
-  dbmgr_job_info_t job_second;
-
-  s_create_groups();
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
-
-  job_first = s_create_queued_job("grp0", 0, 100);
-  job_second = s_create_queued_job("grp1", 0, 100);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_requeue(job_first));
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_requeue(job_second));
-
-  s_assert_select_next(job_first);
-  s_assert_select_next(job_second);
-}
-
-/*
- * has_queued() sees group queues and requeue lists down to min_priority and
- * takes no job; a job left in a requeue list is freed by the teardown
- */
-void test_fair_share_sched_has_queued(void) {
-  dbmgr_job_info_t job_mid;
-  dbmgr_job_info_t job_high;
-  fair_share_sched_group_entry_t *entry = NULL;
-  void *val = NULL;
-
-  s_create_groups();
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
-
-  TEST_ASSERT_FALSE(s_fair_share_sched_has_queued(0));
-
-  job_mid = s_create_queued_job("grp4", 5, 100);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(job_mid));
-
-  TEST_ASSERT_FALSE(s_fair_share_sched_has_queued(SQC_RPC_SCHED_HIGH_PRIORITY_MIN));
-  TEST_ASSERT_TRUE(s_fair_share_sched_has_queued(5));
-  TEST_ASSERT_TRUE(s_fair_share_sched_has_queued(0));
-
-  // still queued
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, sqc_hashmap_find_no_lock(&s_pq_ctx[5].group_map, "grp4", &val));
-  entry = (fair_share_sched_group_entry_t *)val;
-  TEST_ASSERT_EQUAL(1, sqc_bbq_size(&entry->group_q));
-
-  job_high = s_create_queued_job("grp0", SQC_RPC_SCHED_MAX_PRIORITY, 200);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_requeue(job_high));
-  TEST_ASSERT_TRUE(s_fair_share_sched_has_queued(SQC_RPC_SCHED_HIGH_PRIORITY_MIN));
-  TEST_ASSERT_TRUE(s_fair_share_sched_has_queued(SQC_RPC_SCHED_MAX_PRIORITY));
-  TEST_ASSERT_NOT_NULL(s_pq_ctx[SQC_RPC_SCHED_MAX_PRIORITY].requeue_head);
+  /* all queues empty: dispatch must not invoke anything */
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_dispatch());
+  TEST_ASSERT_EQUAL((int)S_SHARED_JOB_COUNT, s_stub_invoke_count);
 }
 
 /* restore_jobs(): recovers jobs left over from a previous run */
@@ -443,13 +324,13 @@ void test_fair_share_sched_restore_jobs_cancels_running_jobs(void) {
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_RQC_REST,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_running));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_RQC_REST,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_created));
 
@@ -469,7 +350,7 @@ void test_fair_share_sched_restore_jobs_cancels_running_jobs(void) {
 
 /*
  * 3 leftover QUEUED jobs (same group/priority, created A,B,C) are
- * re-enqueued and selected in creation order
+ * re-enqueued and dispatched in creation order
  */
 void test_fair_share_sched_restore_jobs_reenqueues_queued_jobs_in_creation_order(void) {
   dbmgr_group_info_t gi_ptr = NULL;
@@ -483,19 +364,19 @@ void test_fair_share_sched_restore_jobs_reenqueues_queued_jobs_in_creation_order
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_RQC_REST,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_a));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_RQC_REST,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_b));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_RQC_REST,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_c));
 
@@ -506,60 +387,21 @@ void test_fair_share_sched_restore_jobs_reenqueues_queued_jobs_in_creation_order
 
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
 
-  s_assert_select_next(job_a);
-  s_assert_select_next(job_b);
-  s_assert_select_next(job_c);
-}
+  s_req_invoker_invoke = s_stub_req_invoker_invoke;
 
-/*
- * a leftover PREEMPTING job -> QUEUED (run cleared) and re-enqueued in
- * creation order with the leftover QUEUED jobs
- */
-void test_fair_share_sched_restore_jobs_requeues_preempting_jobs(void) {
-  dbmgr_group_info_t gi_ptr = NULL;
-  dbmgr_job_info_t job_preempting = NULL;
-  dbmgr_job_info_t job_queued = NULL;
-  sqc_rpc_sched_job_status_t status = SQC_RPC_SCHED_JOB_STATUS_UNKNOWN;
-  size_t qc_job_id_len = 1;
+  for (int i = 0; i < 3; i++) {
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_dispatch());
+  }
 
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_gi_create_group("grp0", 0, 0, &gi_ptr));
-
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
-                    dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
-                                        SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
-                                        SQC_RPC_SCHED_TRANSPILER_NORMAL,
-                                        "remark", "user-token", &job_preempting));
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
-                    dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
-                                        SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
-                                        SQC_RPC_SCHED_TRANSPILER_NORMAL,
-                                        "remark", "user-token", &job_queued));
-
-  /* QUEUED -> RUNNING -> PREEMPTING: simulate a stop during the preemption */
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(job_preempting));
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_running(job_preempting));
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_set_qc_job_id(job_preempting, "qc-job-id"));
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_preempting(job_preempting));
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(job_queued));
-
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
-
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(job_preempting, &status));
-  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, status);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_qc_job_id_len(job_preempting, &qc_job_id_len));
-  TEST_ASSERT_EQUAL(0, qc_job_id_len);
-
-  /* created first, so selected first */
-  s_assert_select_next(job_preempting);
-  s_assert_select_next(job_queued);
-  s_assert_select_next_not_found(0);
+  TEST_ASSERT_EQUAL(3, s_stub_invoke_count);
+  TEST_ASSERT_EQUAL_PTR(job_a, s_stub_invoked_order[0]);
+  TEST_ASSERT_EQUAL_PTR(job_b, s_stub_invoked_order[1]);
+  TEST_ASSERT_EQUAL_PTR(job_c, s_stub_invoked_order[2]);
 }
 
 /*
  * leftover QUEUED jobs needing USER_TOKEN/BOTH_TOKEN -> CANCELLED
- * a normal QUEUED job is re-enqueued and actually selected
+ * a normal QUEUED job is re-enqueued and actually dispatched
  */
 void test_fair_share_sched_restore_jobs_cancels_queued_jobs_needing_user_token(void) {
   dbmgr_group_info_t gi_ptr = NULL;
@@ -585,7 +427,7 @@ void test_fair_share_sched_restore_jobs_cancels_queued_jobs_needing_user_token(v
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_RQC_REST,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_normal));
 
@@ -605,8 +447,11 @@ void test_fair_share_sched_restore_jobs_cancels_queued_jobs_needing_user_token(v
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(job_normal, &status));
   TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, status);
 
-  s_assert_select_next(job_normal);
-  s_assert_select_next_not_found(0);
+  s_req_invoker_invoke = s_stub_req_invoker_invoke;
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_dispatch());
+
+  TEST_ASSERT_EQUAL(1, s_stub_invoke_count);
+  TEST_ASSERT_EQUAL_PTR(job_normal, s_stub_invoked_order[0]);
 }
 
 /*
@@ -617,12 +462,12 @@ void test_fair_share_sched_restore_jobs_cancels_queued_jobs_needing_user_token(v
 
 /* NULL job -> SQC_RESULT_INVALID_ARGS (no initialize() needed) */
 void test_negative_fair_share_sched_enqueue_rejects_null_job(void) {
-  TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_ARGS, s_fair_share_sched_enqueue(NULL));
+  TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_ARGS, s_fair_share_sched_enqueue(NULL, true));
 }
 
 /*
  * job with an unregistered group_id -> SQC_RESULT_ANY_RUNTIME_ERROR
- * DB status stays QUEUED; the caller handles the failure
+ * DB status stays CREATED
  */
 void test_negative_fair_share_sched_enqueue_rejects_unknown_group(void) {
   dbmgr_job_info_t ji_ptr = NULL;
@@ -634,20 +479,19 @@ void test_negative_fair_share_sched_enqueue_rejects_unknown_group(void) {
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "ghost-group", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_RQC_REST,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &ji_ptr));
 
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptr));
-  TEST_ASSERT_EQUAL(SQC_RESULT_ANY_RUNTIME_ERROR, s_fair_share_sched_enqueue(ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_ANY_RUNTIME_ERROR, s_fair_share_sched_enqueue(ji_ptr, true));
 
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(ji_ptr, &status));
-  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, status);
+  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_CREATED, status);
 }
 
 /*
  * queue filled to SQC_RPC_SCHED_PQ_LEN -> enqueue returns SQC_RESULT_TIMEDOUT
- * DB status stays QUEUED; the caller handles the failure
+ * DB status stays CREATED
  */
 void test_negative_fair_share_sched_enqueue_returns_timedout_when_queue_full(void) {
   dbmgr_group_info_t gi_ptr = NULL;
@@ -671,43 +515,14 @@ void test_negative_fair_share_sched_enqueue_returns_timedout_when_queue_full(voi
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", priority, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_RQC_REST,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &ji_ptr));
 
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptr));
-  TEST_ASSERT_EQUAL(SQC_RESULT_TIMEDOUT, s_fair_share_sched_enqueue(ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_TIMEDOUT, s_fair_share_sched_enqueue(ji_ptr, true));
 
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(ji_ptr, &status));
-  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, status);
-}
-
-/* select_next(): error paths */
-
-/* NULL ji_ptr -> SQC_RESULT_INVALID_ARGS (no initialize() needed) */
-void test_negative_fair_share_sched_select_next_rejects_null_job(void) {
-  TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_ARGS, s_fair_share_sched_select_next(0, NULL));
-}
-
-/* min_priority above the max priority -> SQC_RESULT_INVALID_ARGS */
-void test_negative_fair_share_sched_select_next_rejects_invalid_min_priority(void) {
-  dbmgr_job_info_t ji_ptr = NULL;
-
-  TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_ARGS,
-                    s_fair_share_sched_select_next(SQC_RPC_SCHED_MAX_PRIORITY + 1, &ji_ptr));
-  TEST_ASSERT_NULL(ji_ptr);
-}
-
-/* requeue(), has_queued(): error paths */
-
-/* NULL job -> SQC_RESULT_INVALID_ARGS (no initialize() needed) */
-void test_negative_fair_share_sched_requeue_rejects_null_job(void) {
-  TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_ARGS, s_fair_share_sched_requeue(NULL));
-}
-
-/* min_priority above the max priority -> false */
-void test_negative_fair_share_sched_has_queued_rejects_invalid_min_priority(void) {
-  TEST_ASSERT_FALSE(s_fair_share_sched_has_queued(SQC_RPC_SCHED_MAX_PRIORITY + 1));
+  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_CREATED, status);
 }
 
 /* initialize(): error/boundary paths */

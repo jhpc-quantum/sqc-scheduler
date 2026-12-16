@@ -2,15 +2,10 @@
 
 ## Introduction
 
-## Architecture
-
-* [Architecture](docs/ARCHITECTURE.md)
-
 ## Build
 
 * [Build SQC Scheduler](docs/BUILD.md)
 * [Build SQC Scheduler(Fugaku)](docs/BUILD_FUGAKU.md)
-* [Build SQC Scheduler Manually](docs/BUILD_MANUAL.md)
 
 ## Install
 
@@ -22,7 +17,7 @@ supported authentication methods.
 * [Install and Configure SQC Scheduler(Client)](docs/INSTALL_CLIENT.md)
 
 One running process of the SQC scheduler can handle multiple combinations
-of an RPC protocol and an authentication method described in the guides above.
+of an RPC protocol and an authentication method listed above.
 However, other combinations (e.g. gRPC with mutual TLS authentication)
 are not supported.
 

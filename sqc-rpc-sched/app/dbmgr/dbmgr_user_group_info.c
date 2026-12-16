@@ -223,21 +223,16 @@ dbmgr_ugi_add_user_to_group(const char *user_id, const char *group_id) {
     if (likely(IS_VALID_STRING(user_id) == true && IS_VALID_STRING(group_id) == true)) {
       rc = s_dbmgr_user_group_info_record_create(user_id, group_id, &ugi_ptr);
       if (rc == SQC_RESULT_OK) {
-        // Hold the record lock until INSERT so others cannot update it first
-        s_dbmgr_user_group_info_record_wlock(ugi_ptr);
-        {
-          rc = s_dbmgr_user_group_info_record_add(ugi_ptr);
-          if (rc == SQC_RESULT_OK) {
-            rc = dbmgr_db_user_group_info_insert_record(ugi_ptr->user_id, ugi_ptr->group_id, ugi_ptr->status,
-                                                        ugi_ptr->created_time, ugi_ptr->update_time);
-            if (rc != SQC_RESULT_OK) {
-              sqc_msg_error("Failed to INSERT user_group_info record: %s\n", sqc_error_get_string(rc));
-            }
-          } else {
-            sqc_msg_error("Failed to add user_group_info record: %s\n", sqc_error_get_string(rc));
+        rc = s_dbmgr_user_group_info_record_add(ugi_ptr);
+        if (rc == SQC_RESULT_OK) {
+          rc = dbmgr_db_user_group_info_insert_record(ugi_ptr->user_id, ugi_ptr->group_id, ugi_ptr->status,
+                                                      ugi_ptr->created_time, ugi_ptr->update_time);
+          if (rc != SQC_RESULT_OK) {
+            sqc_msg_error("Failed to INSERT user_group_info record: %s\n", sqc_error_get_string(rc));
           }
+        } else {
+          sqc_msg_error("Failed to add user_group_info record: %s\n", sqc_error_get_string(rc));
         }
-        s_dbmgr_user_group_info_record_unlock(ugi_ptr);
       } else {
         sqc_msg_error("Failed to create user_group_info record: %s\n", sqc_error_get_string(rc));
       }
@@ -364,13 +359,13 @@ dbmgr_ugi_set_user_group_enabled(const dbmgr_user_group_info_t ugi_ptr) {
     {
       ugi_ptr->status = SQC_RPC_SCHED_USER_GROUP_STATUS_ENABLED;
       ugi_ptr->update_time = sqc_chrono_now();
-
-      // Update DB under the record lock to keep DB in sync with memory
-      (void)dbmgr_db_user_group_info_update_status(ugi_ptr->user_id, ugi_ptr->group_id,
-                                                   ugi_ptr->status,
-                                                   ugi_ptr->update_time);
     }
     s_dbmgr_user_group_info_record_unlock(ugi_ptr);
+
+    // Update DB
+    (void)dbmgr_db_user_group_info_update_status(ugi_ptr->user_id, ugi_ptr->group_id,
+                                                 ugi_ptr->status,
+                                                 ugi_ptr->update_time);
 
     return SQC_RESULT_OK;
   } else {
@@ -386,13 +381,13 @@ dbmgr_ugi_set_user_group_disabled(const dbmgr_user_group_info_t ugi_ptr) {
     {
       ugi_ptr->status = SQC_RPC_SCHED_USER_GROUP_STATUS_DISABLED;
       ugi_ptr->update_time = sqc_chrono_now();
-
-      // Update DB under the record lock to keep DB in sync with memory
-      (void)dbmgr_db_user_group_info_update_status(ugi_ptr->user_id, ugi_ptr->group_id,
-                                                   ugi_ptr->status,
-                                                   ugi_ptr->update_time);
     }
     s_dbmgr_user_group_info_record_unlock(ugi_ptr);
+
+    // Update DB
+    (void)dbmgr_db_user_group_info_update_status(ugi_ptr->user_id, ugi_ptr->group_id,
+                                                 ugi_ptr->status,
+                                                 ugi_ptr->update_time);
 
     return SQC_RESULT_OK;
   } else {

@@ -48,10 +48,9 @@ For gRPC:
 $ export SQC_GRPC_SERVER=<SERVER_ADDRESS>:30002
 ```
 
-For gRPC, the domain name of the SQC Scheduler should be equivalent with
+Note that the domain name of the SQC Scheduler should be equivalent with
 the common name (CN) of the subject in the server certificate and it
 should be resolvable with DNS.
-You can check the CN on the server host as follows.
 ```
 $ openssl x509 -in ${SQC_HOME}/etc/sqc-scheduler/grpc_server.crt -text | grep Subject:
         Subject: C = JP, ST = Tokyo, O = Example, CN = server.example.com
@@ -145,14 +144,12 @@ Use `--auth=munge`, `--auth=jwt`, or `--auth=mutual-tls` based on your selected 
 
 Submit Job:
 ```
-$ ${SQC_HOME}/bin/sqc_rpc_client submit --auth=<AUTH_METHOD> --remark='remark text' dummy 2 /tmp/sample.qasm qasm 1000
+$ ${SQC_HOME}/bin/sqc_rpc_client submit --auth=<AUTH_METHOD> --remark='remark text' rqc-rest 2 /tmp/sample.qasm qasm 1000
 ```
 
-where `dummy` is type of QC, `/tmp/sample.qasm` is a path to a program file,
+where `rqc-rest` is type of QC, `/tmp/sample.qasm` is a path to a program file,
 `qasm` is format type of the program file, `2` is priority of the job and `1000` is
 the number of shots, respectively.
-The QC type must be the same as the one given to `sqc_rpc_sched`.
-`slurm-rest` accepts only the `json` format.
 
 If you are using a user token for QC authentication, set environment variable.
 ```
@@ -219,21 +216,6 @@ jobs:
   id=3c804a87-cd5a-4668-98ce-ead7c039639d, status=4 (done), qc_job_id=
   id=dd2fa67a-d4eb-4bd2-9523-379961c8cdce, status=4 (done), qc_job_id=
 ```
-
-Get Backend Information:
-```
-$ ${SQC_HOME}/bin/sqc_rpc_client backend-info --auth=<AUTH_METHOD> properties
-```
-```
-result: success
-code: 0
-message: Got backend information: kind=2
-info: { "backend_name": (snip) }
-```
-
-where `properties` is the kind of backend information (`configuration` or `properties`).
-Backend information is available only for the QC types that support it (IBM DACC and dummy);
-otherwise the request fails.
 
 Delete Jobs by Administrator:
 ```
@@ -307,7 +289,7 @@ Unlike simple TCP RPC, we use `grpc_client` here.
 
 Submit Job:
 ```
-$ ${SQC_HOME}/grpc-job-broker/bin/grpc_client submit --remark='remark text' dummy 2 /tmp/sample.qasm qasm 1000
+$ ${SQC_HOME}/grpc-job-broker/bin/grpc_client submit --remark='remark text' rqc-rest 2 /tmp/sample.qasm qasm 1000
 ```
 
 If you are using a user token for QC authentication, set environment variable.
@@ -370,21 +352,6 @@ jobs:
   id=3c804a87-cd5a-4668-98ce-ead7c039639d, status=4, qc_job_id=
   id=dd2fa67a-d4eb-4bd2-9523-379961c8cdce, status=4, qc_job_id=
 ```
-
-Get Backend Information:
-```
-$ ${SQC_HOME}/grpc-job-broker/bin/grpc_client backend-info properties
-```
-```
-result: success
-code: 0
-message: Got backend information: kind=2
-info: { "backend_name": (snip) }
-```
-
-where `properties` is the kind of backend information (`configuration` or `properties`).
-Backend information is available only for the QC types that support it (IBM DACC and dummy);
-otherwise the request fails.
 
 Delete Jobs by Administrator:
 ```

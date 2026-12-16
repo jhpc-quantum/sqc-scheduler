@@ -6,13 +6,10 @@
 
 #include "rexapis.h"
 
-// Message of a failed call; err is NULL on no memory
-#define ERR_MSG(err) ((err) != NULL ? (err)->message : "(no message)")
-
-int main(void) {
+int main(int argc, char** argv) {
     int ret;
 
-    uint32_t qc_type = REXAPIS_QC_TYPE_A_OQTOPUSREST_SYSTEM_TOKEN;
+    uint32_t qc_type = 7;
     const char base_url[] = "";
     const char token[] = "";
     const char qprogram[] =
@@ -37,104 +34,94 @@ int main(void) {
     const char remark[] = "test OQTOPUS job";
     uint32_t polling_interval = 10000;
     uint32_t max_polling_count = 20;
+    char *output = NULL;
+    size_t output_len = 0;
+    int *patterns = NULL;
+    float *probs = NULL;
+    size_t n_patterns = 0;
 
     printf("OQTOPUS app start\n");
 
-    int rc = -1;
-    rexapis_client_t *cli = NULL;
-    rexapis_client_options_t opts = REXAPIS_CLIENT_OPTIONS_INIT;
-    rexapis_submit_request_t req = REXAPIS_SUBMIT_REQUEST_INIT;
-    rexapis_error_t *err = NULL;
     char *qc_job_id = NULL;
-    uint32_t status = REXAPIS_JOB_STATUS_UNKNOW;
-    char *qc_status = NULL;
+    size_t qc_job_id_len = 0;
+    char *err_msg = NULL;
+    size_t err_msg_len = 0;
+    ret = submit_job(qc_type, base_url, token, qprogram, circuit_fmt, shots, transpiler, remark,
+                     &qc_job_id, &qc_job_id_len, &err_msg, &err_msg_len);
+    if (ret == 0) {
+        printf("submit_job succeeded: %s\n", qc_job_id);
+    } else {
+        printf("Failed to submit_job: %s\n", err_msg);
+        fflush(stdout);
+        return -1;
+    }
+
+//    ret = cancel_job(qc_type, base_url, token, qc_job_id, &err_msg, &err_msg_len);
+//    if (ret == 0) {
+//        printf("cancel_job succeeded: %s\n", qc_job_id);
+//    } else {
+//        printf("Failed to cancel_job: %s\n", err_msg);
+//        fflush(stdout);
+//        return -1;
+//    }
+
+    char *status = NULL;
+    size_t status_len = 0;
+    for (int i = 0; i < max_polling_count; i++) {
+        ret = get_job_status(qc_type, base_url, token, qc_job_id,
+                             &status, &status_len, &err_msg, &err_msg_len);
+        if (ret == 0) {
+            printf("get_job_status succeeded: %s\n", status);
+            if (strcmp(status, "succeeded") == 0) {
+                break;
+            } else if (strcmp(status, "failed") == 0 ||
+                       strcmp(status, "cancelled") == 0) {
+                printf("Job execution is finished: %s\n", status);
+                fflush(stdout);
+                return -1;
+            } else {
+                free(status);
+                status = NULL;
+                usleep(polling_interval * 1000);
+                continue;
+            }
+        }
+
+        printf("Failed to get_job_status: %s\n", err_msg);
+        fflush(stdout);
+        return -1;
+    }
+
     char *result = NULL;
     size_t result_len = 0;
-    int succeeded = 0;
-
-    opts.qc_type = qc_type;
-    opts.base_url = base_url;
-    opts.default_token = token;
-    ret = rexapis_client_create(&opts, &cli, &err);
-    if (ret != REXAPIS_RESULT_OK) {
-        printf("Failed to rexapis_client_create: %s\n", ERR_MSG(err));
-        goto cleanup;
-    }
-
-    req.qprogram = qprogram;
-    req.circuit_fmt = circuit_fmt;
-    req.shots = shots;
-    req.transpiler = transpiler;
-    req.remark = remark;
-    ret = rexapis_submit_job(cli, NULL, &req, &qc_job_id, &err);
-    if (ret == REXAPIS_RESULT_OK) {
-        printf("rexapis_submit_job succeeded: %s\n", qc_job_id);
+    ret = get_job_result(qc_type, base_url, token, qc_job_id,
+                         &result, &result_len, &err_msg, &err_msg_len);
+    if (ret == 0) {
+        printf("get_job_result succeeded: %s\n", result);
     } else {
-        printf("Failed to rexapis_submit_job: %s\n", ERR_MSG(err));
-        goto cleanup;
+        printf("Failed to get_job_result: %s\n", err_msg);
+        fflush(stdout);
+        return -1;
     }
 
-//    ret = rexapis_cancel_job(cli, NULL, qc_job_id, &err);
-//    if (ret == REXAPIS_RESULT_OK) {
-//        printf("rexapis_cancel_job succeeded: %s\n", qc_job_id);
+//    ret = delete_job(qc_type, base_url, token, qc_job_id, &err_msg, &err_msg_len);
+//    if (ret == 0) {
+//        printf("delete_job succeeded: %s\n", qc_job_id);
 //    } else {
-//        printf("Failed to rexapis_cancel_job: %s\n", ERR_MSG(err));
-//        goto cleanup;
+//        printf("Failed to cancel_job: %s\n", err_msg);
+//        fflush(stdout);
+//        return -1;
 //    }
 
-    for (uint32_t i = 0; i < max_polling_count; i++) {
-        ret = rexapis_get_job_status(cli, NULL, qc_job_id, &status, &qc_status, &err);
-        if (ret != REXAPIS_RESULT_OK) {
-            printf("Failed to rexapis_get_job_status: %s\n", ERR_MSG(err));
-            goto cleanup;
-        }
-
-        printf("rexapis_get_job_status succeeded: status=%s, qc_status=%s\n", rexapis_job_status_name(status), qc_status);
-        if (status == REXAPIS_JOB_STATUS_SUCCEEDED) {
-            succeeded = 1;
-            break;
-        } else if (status != REXAPIS_JOB_STATUS_RUNNING) {
-            printf("Job execution is finished: status=%s, qc_status=%s\n", rexapis_job_status_name(status), qc_status);
-            goto cleanup;
-        }
-
-        // Free the status of this poll before the next one
-        free(qc_status);
-        qc_status = NULL;
-        usleep(polling_interval * 1000);
-    }
-
-    if (!succeeded) {
-        printf("rexapis_get_job_status polling timed out\n");
-        goto cleanup;
-    }
-
-    ret = rexapis_get_job_result(cli, NULL, qc_job_id, &result, &result_len, &err);
-    if (ret == REXAPIS_RESULT_OK) {
-        printf("rexapis_get_job_result succeeded: %s\n", result);
-    } else {
-        printf("Failed to rexapis_get_job_result: %s\n", ERR_MSG(err));
-        goto cleanup;
-    }
-
-//    ret = rexapis_delete_job(cli, NULL, qc_job_id, &err);
-//    if (ret == REXAPIS_RESULT_OK) {
-//        printf("rexapis_delete_job succeeded: %s\n", qc_job_id);
-//    } else {
-//        printf("Failed to rexapis_delete_job: %s\n", ERR_MSG(err));
-//        goto cleanup;
-//    }
-
-    rc = 0;
-
-cleanup:
-    fflush(stdout);
     free(qc_job_id);
-    free(qc_status);
+    qc_job_id = NULL;
+    free(err_msg);
+    err_msg = NULL;
+    free(status);
+    status = NULL;
     free(result);
-    rexapis_error_destroy(err);
-    rexapis_client_destroy(cli);
+    result = NULL;
 
-    return rc;
+    return 0;
 }
 

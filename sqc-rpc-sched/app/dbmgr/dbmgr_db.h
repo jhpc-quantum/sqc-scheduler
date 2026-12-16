@@ -23,9 +23,6 @@ sqc_result_t
 dbmgr_db_weight_info_deserialize_all(sqc_hashmap_t *weight_info_hashmap);
 
 sqc_result_t
-dbmgr_db_backend_info_deserialize_all(sqc_hashmap_t *backend_info_hashmap);
-
-sqc_result_t
 dbmgr_db_initialize(void);
 
 void
@@ -93,15 +90,8 @@ dbmgr_db_job_info_update_queued_status(const char *job_id, const int64_t queued_
                                        const int64_t update_time);
 
 sqc_result_t
-dbmgr_db_job_info_update_requeued_status(const char *job_id, const int64_t queued_time,
-                                         const int64_t update_time);
-
-sqc_result_t
 dbmgr_db_job_info_update_running_status(const char *job_id, const int64_t running_time,
                                         const int64_t update_time);
-
-sqc_result_t
-dbmgr_db_job_info_update_preempting_status(const char *job_id, const int64_t update_time);
 
 sqc_result_t
 dbmgr_db_job_info_update_done_status(const char *job_id, const int64_t done_time,
@@ -155,15 +145,6 @@ dbmgr_db_weight_info_insert_record(const uint8_t priority, const uint64_t weight
 sqc_result_t
 dbmgr_db_weight_info_update_weight(const uint8_t priority, const uint64_t weight,
                                    const int64_t update_time);
-
-/*
- * backend_info
- */
-sqc_result_t
-dbmgr_db_backend_info_upsert_record(const sqc_rpc_sched_qc_type_t qc_type,
-                                    const sqc_rpc_sched_backend_info_kind_t kind,
-                                    const char *info, const int64_t fetched_time,
-                                    const int64_t created_time, const int64_t update_time);
 
 __END_DECLS
 

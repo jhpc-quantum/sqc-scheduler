@@ -11,7 +11,7 @@ TARGETS		= 	$(TARGET_EXE)
 
 SRCS		=	adm_del_jobs.c adm_add_user.c adm_set_user_status.c \
 			adm_set_group_exec_time_limit.c adm_set_user_group_status.c cancel.c \
-			common.c delete.c backend_info.c list.c main.c status.c submit.c
+			common.c delete.c list.c main.c status.c submit.c
 
 include $(MKRULES_BUILDDIR)/vars.mk
 
@@ -19,5 +19,6 @@ CPPFLAGS	+=	-I$(APP_INC_BUILDDIR) -I$(APP_INC_SRCDIR)
 DEP_LIBS	+=	$(DEP_SQC_UTIL_LIB)
 DEP_LIBS	+=	$(DEP_APP_RPC_LIB)
 DEP_LIBS	+=	$(DEP_APP_SQC_RPC_COMMON_LIB)
+DEP_LIBS	+=	$(PROTOBUF_C_LIBS)
 
 include $(MKRULES_BUILDDIR)/rules.mk

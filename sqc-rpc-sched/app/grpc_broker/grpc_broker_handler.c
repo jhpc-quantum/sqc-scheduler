@@ -5,7 +5,6 @@
 #include "job_sched.h"
 #include "rpc_jwt_server.h"
 #include "rpc_session_server.h"
-#include "sched_service.h"
 #include "sqc_rpc_sched_conf.h"
 #include "sqc_rpc_sched_conv_enums.h"
 #include "srv_session.h"
@@ -988,71 +987,6 @@ s_grpc_broker_handler_adm_set_user_group_status(const char *token, const char *u
 }
 
 
-static int64_t
-s_grpc_broker_handler_backend_info(const char *token, int32_t kind, char **info, char **reply_msg) {
-  static const char* log_prefix = "gRPC-BACKEND_INFO";
-  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
-  char *subject = NULL;
-  bool is_user_enabled = false;
-
-  do {
-    rpc_jwt_server_ctx_t *jwt_ctx = srvsession_get_jwt_ctx();
-    if (jwt_ctx == NULL) {
-      rc = SQC_RESULT_AUTHENTICATION_ERROR;
-      s_grpc_create_message_text(reply_msg, "Failed to get JWT context");
-      s_grpc_log_error_msg(log_prefix, *reply_msg);
-      break;
-    }
-
-    rc = rpc_jwt_server_validate_token(jwt_ctx, token, rpc_session_server_issue_connection_id(),
-                                       &subject);
-    if (rc != SQC_RESULT_OK) {
-      rc = SQC_RESULT_AUTHENTICATION_ERROR;
-      s_grpc_create_message_text(reply_msg, "Failed to verify the JWT token, %s",
-                                 sqc_error_get_string(rc));
-      s_grpc_log_error_msg(log_prefix, *reply_msg);
-      break;
-    }
-
-    rc = s_grpc_broker_get_user_status(subject, &is_user_enabled, NULL);
-    if (rc != SQC_RESULT_OK) {
-      s_grpc_create_message_text(reply_msg, "Failed to get user status, %s: user=%s",
-                                 sqc_error_get_string(rc), subject);
-      s_grpc_log_error_msg(log_prefix, *reply_msg);
-      rc = SQC_RESULT_ANY_RUNTIME_ERROR;
-      break;
-    }
-
-    if (!is_user_enabled) {
-      rc = SQC_RESULT_DISABLED_USER;
-      s_grpc_create_message_text(reply_msg, "Requested by the disabled user: user=%s", subject);
-      s_grpc_log_error_msg(log_prefix, *reply_msg);
-      break;
-    }
-
-    rc = sched_service_get_backend_info((sqc_rpc_sched_backend_info_kind_t) kind, info, reply_msg);
-    if (rc != SQC_RESULT_OK) {
-      if (*reply_msg == NULL) {
-        s_grpc_create_message_text(reply_msg, "Failed to get backend information, %s",
-                                   sqc_error_get_string(rc));
-      }
-      s_grpc_log_error_msg(log_prefix, *reply_msg);
-      break;
-    }
-
-    free(*reply_msg);
-    *reply_msg = NULL;
-    s_grpc_create_message_text(reply_msg, "Got backend information: kind=%d", (int) kind);
-    s_grpc_log_info_msg(log_prefix, *reply_msg);
-    // Full info only at debug level 5
-    s_grpc_log_debug_msg(5, log_prefix, *info);
-  } while (0);
-
-  free(subject);
-  return rc;
-}
-
-
 static inline sqc_result_t
 s_grpc_broker_handler_initialize(void) {
   int64_t ret;
@@ -1069,7 +1003,6 @@ s_grpc_broker_handler_initialize(void) {
   handlers.adm_set_user_status = s_grpc_broker_handler_adm_set_user_status;
   handlers.adm_set_group_exec_time_limit = s_grpc_broker_handler_adm_set_group_exec_time_limit;
   handlers.adm_set_user_group_status = s_grpc_broker_handler_adm_set_user_group_status;
-  handlers.backend_info = s_grpc_broker_handler_backend_info;
 
   ret = sqc_job_broker_initialize(sqc_rpc_sched_conf_get_grpc_server_address(),
                                   sqc_rpc_sched_conf_get_conf_dir(),

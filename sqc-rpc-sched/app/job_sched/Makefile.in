@@ -16,7 +16,7 @@ CPPFLAGS	+=	-I$(APP_INC_SRCDIR)
 
 DEP_LIBS	+=	$(DEP_APP_SQC_RPC_COMMON_LIB)
 DEP_LIBS	+=	$(DEP_APP_DBMGR_LIB)
-DEP_LIBS	+=	$(DEP_APP_JOB_EXEC_MGR_LIB)
+DEP_LIBS	+=	$(DEP_APP_REQ_INVOKER_LIB)
 
 SRCS		=	job_sched.c job_sched_scheduling_algo.c job_sched_fair_share.c
 

@@ -94,9 +94,6 @@ int
 do_subcmd_adm_set_user_group_status(int argc, char* argv[], int optind);
 
 int
-do_subcmd_backend_info(int argc, char* argv[], int optind);
-
-int
 do_subcmd_cancel(int argc, char* argv[], int optind);
 
 int

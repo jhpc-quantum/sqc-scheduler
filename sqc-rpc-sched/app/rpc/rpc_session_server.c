@@ -6,7 +6,6 @@
 #include "rpc_munge.h"
 #include "rpc_msg_util.h"
 #include "rpc_session_internal.h"
-#include "sched_service.h"
 #include "sqc_rpc_sched_conf.h"
 #include "sqc_rpc_sched_conv_enums.h"
 
@@ -421,8 +420,9 @@ s_handle_auth_request(rpc_session_server_t *rpc_session, rpc_msg_id_t id, char *
     request = auth_request__unpack(NULL, len, (uint8_t *) body);
 
     if (likely(request != NULL)) {
-      sqc_msg_info("RPC-%s: Received a request: auth_data_len=%u\n",
-                   rpc_message_name_string(id), (unsigned int) request->data.len);
+      sqc_msg_info("RPC-%s: Received a request: auth_data=(%u bytes) %s\n",
+                   rpc_message_name_string(id),
+                   (unsigned int) request->data.len, (char *)request->data.data);
 
       switch ((*rpc_session)->auth_method_) {
         case RPC_AUTH_METHOD_MUTUAL_TLS: {
@@ -854,18 +854,14 @@ s_handle_job_status_request(rpc_session_server_t *rpc_session, rpc_msg_id_t id, 
                      sqc_rpc_sched_job_status_to_string(status));
       } else {
         sqc_msg_info("RPC-%s: Send a reply: code=%d(%s), message=%s, status=%d(%s), "
-                     "qc_job_id=%s, result_len=%zu\n",
+                     "qc_job_id=%s, result=%s\n",
                      rpc_message_name_string(id),
                      (int) reply_code,
                      sqc_error_get_string(reply_code),
                      reply_msg,
                      (int) status,
                      sqc_rpc_sched_job_status_to_string(status),
-                     (char *) qc_job_id, strlen(qc_result));
-        // Full result only at debug level 5
-        sqc_msg_debug(5, "RPC-%s: Reply result: job_id=%s, result=%s\n",
-                      rpc_message_name_string(id), (char *) request->job_id.data,
-                      (char *) qc_result);
+                     (char *) qc_job_id, (char *) qc_result);
       }
     } else {
       ret = pack_result;
@@ -1367,16 +1363,12 @@ s_handle_adm_del_jobs_request(rpc_session_server_t *rpc_session, rpc_msg_id_t id
     if (ret == SQC_RESULT_OK) {
       reply_code = ret;
       ret = SQC_RESULT_OK;
-      free(reply_msg);
-      reply_msg = NULL;
       rpc_create_message_text(&reply_msg, "Deleted %zu job(s)", n_jobs);
       rpc_log_info_msg_with_name(id, reply_msg);
       break;
     } else {
       reply_code = ret;
       ret = SQC_RESULT_OK;
-      free(reply_msg);
-      reply_msg = NULL;
       rpc_create_message_text(&reply_msg, "Failed to delete jobs, %s", sqc_error_get_string(reply_code));
       rpc_log_error_msg_with_name(id, reply_msg);
       break;
@@ -1541,8 +1533,6 @@ s_handle_adm_add_user_request(rpc_session_server_t *rpc_session, rpc_msg_id_t id
     if (ret == SQC_RESULT_OK) {
       reply_code = ret;
       ret = SQC_RESULT_OK;
-      free(reply_msg);
-      reply_msg = NULL;
       rpc_create_message_text(&reply_msg, "Added: user=%s", (char *) request->user_id.data);
       rpc_log_info_msg_with_name(id, reply_msg);
       break;
@@ -1697,8 +1687,6 @@ s_handle_adm_set_user_status_request(rpc_session_server_t *rpc_session, rpc_msg_
     if (ret == SQC_RESULT_OK) {
       reply_code = ret;
       ret = SQC_RESULT_OK;
-      free(reply_msg);
-      reply_msg = NULL;
       rpc_create_message_text(&reply_msg, "Set status: user=%s, status=%s",
                               (char *) request->user_id.data,
                               request->enabled ? "enable" : "disable");
@@ -1859,8 +1847,6 @@ s_handle_adm_set_group_exec_time_limit_request(rpc_session_server_t *rpc_session
     if (ret == SQC_RESULT_OK) {
       reply_code = ret;
       ret = SQC_RESULT_OK;
-      free(reply_msg);
-      reply_msg = NULL;
       rpc_create_message_text(&reply_msg, "Set status: group_id=%s, exec_time_limit=%ld",
                               (char *) request->group_id.data, request->exec_time_limit);
       rpc_log_info_msg_with_name(id, reply_msg);
@@ -2056,8 +2042,6 @@ s_handle_adm_set_user_group_status_request(rpc_session_server_t *rpc_session, rp
     if (ret == SQC_RESULT_OK) {
       reply_code = ret;
       ret = SQC_RESULT_OK;
-      free(reply_msg);
-      reply_msg = NULL;
       rpc_create_message_text(&reply_msg, "Set status: user_id=%s, group_id=%s, status=%s",
                               (char *) request->user_id.data, (char *) request->group_id.data,
                               request->enabled ? "enable" : "disable");
@@ -2095,115 +2079,6 @@ s_handle_adm_set_user_group_status_request(rpc_session_server_t *rpc_session, rp
   free(reply_msg);
   free(session_user_name);
   adm_set_user_group_status_request__free_unpacked(request, NULL);
-  return ret;
-}
-
-
-//
-// Handle a 'backend_info_request' message.
-//
-// The function processes the received request and builds a reply message.
-//
-static inline sqc_result_t
-s_handle_backend_info_request(rpc_session_server_t *rpc_session, rpc_msg_id_t id, char *body,
-                              size_t len, rpc_msg_id_t *reply_id, char **reply_body,
-                              size_t *reply_len, rpc_request_handler_flags_t *reply_flags) {
-  sqc_result_t ret = SQC_RESULT_ANY_FAILURES;
-  sqc_result_t reply_code = SQC_RESULT_ANY_FAILURES;
-  char *reply_msg = NULL;
-  char *info = NULL;
-  BackendInfoRequest *request = NULL;
-  char *session_user_name = NULL;
-  bool is_user_enabled = false;
-
-  // Check arguments.
-  if (rpc_session == NULL || *rpc_session == NULL || body == NULL || reply_id == NULL ||
-      reply_body == NULL || reply_len == NULL || reply_flags == NULL) {
-    ret = SQC_RESULT_INVALID_ARGS;
-    rpc_create_message_text(&reply_msg, "Received a request with invalid arguments");
-    rpc_log_error_msg_with_name(id, reply_msg);
-    free(reply_msg);
-    return ret;
-  }
-
-  // Unpack the request message and get backend information.
-  do {
-    request = backend_info_request__unpack(NULL, len, (uint8_t *) body);
-    if (request == NULL) {
-      reply_code = SQC_RESULT_INVALID_ARGS;
-      ret = SQC_RESULT_OK;
-      rpc_create_message_text(&reply_msg, "Received a request with invalid arguments");
-      rpc_log_error_msg_with_name(id, reply_msg);
-      break;
-    }
-
-    sqc_msg_info("RPC-%s: Received a request: kind=%d\n",
-                 rpc_message_name_string(id), (int) request->kind);
-
-    ret = s_get_session_user(rpc_session, &session_user_name, &is_user_enabled, NULL);
-    if (ret != SQC_RESULT_OK) {
-      reply_code = ret;
-      ret = SQC_RESULT_OK;
-      rpc_create_message_text(&reply_msg, "Failed to get a user name of the session, %s",
-                              sqc_error_get_string(reply_code));
-      rpc_log_error_msg_with_name(id, reply_msg);
-      break;
-    } else if (!is_user_enabled) {
-      reply_code = SQC_RESULT_DISABLED_USER;
-      ret = SQC_RESULT_OK;
-      rpc_create_message_text(&reply_msg, "Requested by the disabled user: user=%s",
-                              session_user_name);
-      rpc_log_error_msg_with_name(id, reply_msg);
-      break;
-    }
-
-    reply_code = sched_service_get_backend_info((sqc_rpc_sched_backend_info_kind_t) request->kind,
-                                                &info, &reply_msg);
-    ret = SQC_RESULT_OK;
-    if (reply_code != SQC_RESULT_OK) {
-      if (reply_msg == NULL) {
-        rpc_create_message_text(&reply_msg, "Failed to get backend information, %s",
-                                sqc_error_get_string(reply_code));
-      }
-      rpc_log_error_msg_with_name(id, reply_msg);
-      break;
-    }
-
-    free(reply_msg);
-    reply_msg = NULL;
-    rpc_create_message_text(&reply_msg, "Got backend information: kind=%d", (int) request->kind);
-    rpc_log_info_msg_with_name(id, reply_msg);
-  } while (0);
-
-  // Create a reply message if no serious error has occurred.
-  do {
-    if (ret != SQC_RESULT_OK) {
-      break;
-    }
-
-    ret = rpc_pack_backend_info_reply(reply_code, reply_msg, info, reply_body, reply_len);
-    if (ret != SQC_RESULT_OK) {
-      sqc_msg_error("RPC-%s: Failed to construct a reply, %s\n",
-                    rpc_message_name_string(id), sqc_error_get_string(ret));
-      break;
-    }
-
-    *reply_id = RPC_MSG_BACKEND_INFO_REPLY;
-    *reply_flags = 0u;
-    sqc_msg_info("RPC-%s: Send a reply: code=%d(%s), message=%s, info_len=%zu\n",
-                 rpc_message_name_string(id),
-                 (int) reply_code, sqc_error_get_string(reply_code), reply_msg,
-                 (info != NULL) ? strlen(info) : 0u);
-    // Full info only at debug level 5
-    sqc_msg_debug(5, "RPC-%s: Reply info: %s\n",
-                  rpc_message_name_string(id), (info != NULL) ? info : "");
-    ret = SQC_RESULT_OK;
-  } while (0);
-
-  free(reply_msg);
-  free(info);
-  free(session_user_name);
-  backend_info_request__free_unpacked(request, NULL);
   return ret;
 }
 
@@ -2278,11 +2153,6 @@ s_dispatch_request(rpc_session_server_t *rpc_session, rpc_msg_id_t id, char *bod
     case RPC_MSG_ADM_SET_USER_GROUP_STATUS_REQUEST: {
       ret = s_handle_adm_set_user_group_status_request(rpc_session, id, body, len, reply_id, reply_body,
                                                        reply_len, reply_flags);
-      break;
-    }
-    case RPC_MSG_BACKEND_INFO_REQUEST: {
-      ret = s_handle_backend_info_request(rpc_session, id, body, len, reply_id, reply_body,
-                                          reply_len, reply_flags);
       break;
     }
     default: {

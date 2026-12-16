@@ -872,8 +872,6 @@ s_adm_del_jobs(rpc_session_client_t *rpc_session, const char *user_id, sqc_chron
     }
     ret = s_request(rpc_session, id, body, len, &reply_id, &reply_body, &reply_len, msg);
     if (ret != SQC_RESULT_OK) {
-      free(*msg);
-      *msg = NULL;
       rpc_create_message_text(msg, "RPC %s: Procedure failed, %s",
                     rpc_message_name_string(id), sqc_error_get_string(ret));
       rpc_log_debug_msg(5, *msg);
@@ -936,8 +934,6 @@ s_adm_add_user(rpc_session_client_t *rpc_session, const char *user_id, sqc_resul
     }
     ret = s_request(rpc_session, id, body, len, &reply_id, &reply_body, &reply_len, msg);
     if (ret != SQC_RESULT_OK) {
-      free(*msg);
-      *msg = NULL;
       rpc_create_message_text(msg, "RPC %s: Procedure failed, %s",
                     rpc_message_name_string(id), sqc_error_get_string(ret));
       rpc_log_debug_msg(5, *msg);
@@ -999,8 +995,6 @@ s_adm_set_user_status(rpc_session_client_t *rpc_session, const char *user_id, bo
     }
     ret = s_request(rpc_session, id, body, len, &reply_id, &reply_body, &reply_len, msg);
     if (ret != SQC_RESULT_OK) {
-      free(*msg);
-      *msg = NULL;
       rpc_create_message_text(msg, "RPC %s: Procedure failed, %s",
                               rpc_message_name_string(id), sqc_error_get_string(ret));
       rpc_log_debug_msg(5, *msg);
@@ -1064,8 +1058,6 @@ s_adm_set_group_exec_time_limit(rpc_session_client_t *rpc_session,
 
     ret = s_request(rpc_session, id, body, len, &reply_id, &reply_body, &reply_len, msg);
     if (ret != SQC_RESULT_OK) {
-      free(*msg);
-      *msg = NULL;
       rpc_create_message_text(msg, "RPC %s: Procedure failed, %s",
                               rpc_message_name_string(id), sqc_error_get_string(ret));
       rpc_log_debug_msg(5, *msg);
@@ -1132,8 +1124,6 @@ s_adm_set_user_group_status(rpc_session_client_t *rpc_session, const char *user_
 
     ret = s_request(rpc_session, id, body, len, &reply_id, &reply_body, &reply_len, msg);
     if (ret != SQC_RESULT_OK) {
-      free(*msg);
-      *msg = NULL;
       rpc_create_message_text(msg, "RPC %s: Procedure failed, %s",
                               rpc_message_name_string(id), sqc_error_get_string(ret));
       rpc_log_debug_msg(5, *msg);
@@ -1160,73 +1150,6 @@ s_adm_set_user_group_status(rpc_session_client_t *rpc_session, const char *user_
     ret = *code;
     sqc_msg_debug(5, "RPC %s: Received a reply: code=%d (%s), msg='%s'\n",
                   rpc_message_name_string(id), (int) *code, sqc_error_get_string(*code), *msg);
-  } while (0);
-
-  free(body);
-  free(reply_body);
-
-  return ret;
-}
-
-
-static sqc_result_t
-s_backend_info(rpc_session_client_t *rpc_session, sqc_rpc_sched_backend_info_kind_t kind,
-               sqc_result_t *code, char **msg, char **info) {
-  sqc_result_t ret = SQC_RESULT_ANY_FAILURES;
-  char *body = NULL;
-  size_t len = 0u;
-  const rpc_msg_id_t id = RPC_MSG_BACKEND_INFO_REQUEST;
-  rpc_msg_id_t reply_id = 0u;
-  char *reply_body = NULL;
-  size_t reply_len = 0u;
-
-  if (rpc_session == NULL || code == NULL || msg == NULL || info == NULL) {
-    ret = SQC_RESULT_INVALID_ARGS;
-    sqc_msg_error("RPC %s: %s\n", rpc_message_name_string(id), sqc_error_get_string(ret));
-    rpc_create_message_text(msg, "RPC %s: %s", rpc_message_name_string(id), sqc_error_get_string(ret));
-    return ret;
-  }
-  *info = NULL;
-
-  do {
-    ret = rpc_pack_backend_info_request(kind, &body, &len);
-    if (ret != SQC_RESULT_OK) {
-      ret = SQC_RESULT_NO_MEMORY;
-      rpc_create_message_text(msg, "RPC %s: Failed to create a request: %s",
-                              rpc_message_name_string(id), sqc_error_get_string(ret));
-      rpc_log_debug_msg(5, *msg);
-      break;
-    }
-
-    ret = s_request(rpc_session, id, body, len, &reply_id, &reply_body, &reply_len, msg);
-    if (ret != SQC_RESULT_OK) {
-      rpc_log_debug_msg(5, *msg);
-      break;
-    }
-    free(*msg);
-    *msg = NULL;
-
-    if (reply_id != RPC_MSG_BACKEND_INFO_REPLY) {
-      ret = SQC_RESULT_INVALID_OBJECT;
-      rpc_create_message_text(msg, "RPC %s: Received an unexpected reply: msg_id=%u (%s)",
-                              rpc_message_name_string(id), (unsigned int) reply_id,
-                              rpc_message_id_string(reply_id));
-      rpc_log_debug_msg(5, *msg);
-      break;
-    }
-
-    ret = rpc_unpack_backend_info_reply(reply_body, reply_len, code, msg, info);
-    if (ret != SQC_RESULT_OK) {
-      rpc_create_message_text(msg, "RPC %s: Failed to unpack the received reply data, %s",
-                              rpc_message_name_string(id), sqc_error_get_string(ret));
-      rpc_log_debug_msg(5, *msg);
-      break;
-    }
-
-    ret = *code;
-    sqc_msg_debug(5, "RPC %s: Received a reply: code=%d (%s), msg='%s', info_len=%zu\n",
-                  rpc_message_name_string(id), (int) *code, sqc_error_get_string(*code),
-                  *msg, strlen(*info));
   } while (0);
 
   free(body);
@@ -1334,11 +1257,4 @@ rpc_session_client_adm_set_user_group_status(rpc_session_client_t *rpc_session, 
                                              const char *group_id, bool enabled,
                                              sqc_result_t *code, char **msg) {
   return s_adm_set_user_group_status(rpc_session, user_id, group_id, enabled, code, msg);
-}
-
-sqc_result_t
-rpc_session_client_backend_info(rpc_session_client_t *rpc_session,
-                                sqc_rpc_sched_backend_info_kind_t kind,
-                                sqc_result_t *code, char **msg, char **info) {
-  return s_backend_info(rpc_session, kind, code, msg, info);
 }

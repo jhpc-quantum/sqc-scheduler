@@ -5,10 +5,10 @@ MKRULES_BUILDDIR	= @MKRULES_BUILDDIR@
 
 include $(MKRULES_BUILDDIR)/vars.mk
 
-UT_CPPFLAGS	=	-I$(APP_INC_SRCDIR) $(PROTOBUF_C_CFLAGS) -I$(builddir)/..  -I$(srcdir)/..
+UT_CPPFLAGS	=	-I$(APP_INC_SRCDIR) -I$(APP_REQ_INVOKER_SRCDIR) -I$(REXAPIS_INCDIR) $(PROTOBUF_C_CFLAGS) -I$(builddir)/..  -I$(srcdir)/..
 UT_CFLAGS	=	-Wno-format-zero-length -Wno-format-extra-args
 UT_CXXFLAGS	=	-Wno-format-zero-length -Wno-format-extra-args
-UT_DEP_LIBS	=	$(DEP_SQC_UTIL_LIB) $(DEP_APP_DBMGR_LIB) $(MUNGE_LIBS) $(PROTOBUF_C_LIBS)
+UT_DEP_LIBS	=	$(DEP_SQC_UTIL_LIB) $(DEP_APP_DBMGR_LIB) $(REXAPIS_LIBS) $(MUNGE_LIBS) $(PROTOBUF_C_LIBS)
 
 LDFLAGS		+=
 

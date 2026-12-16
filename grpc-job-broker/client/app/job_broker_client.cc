@@ -167,15 +167,3 @@ job_broker_client::adm_set_user_group_status(const std::string& user_id, const s
   grpc::ClientContext context;
   return stub_->adm_set_user_group_status(&context, request, &reply);
 }
-
-//
-// Sends 'backend_info' request.
-//
-grpc::Status
-job_broker_client::backend_info(backend_info_kind_t kind, backend_info_reply& reply) {
-  backend_info_request request;
-  request.set_token(token_);
-  request.set_kind(kind);
-  grpc::ClientContext context;
-  return stub_->backend_info(&context, request, &reply);
-}

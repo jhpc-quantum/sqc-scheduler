@@ -3,8 +3,6 @@
 #include "srv_session.h"
 #include "rpc_session_server.h"
 
-#define SRVSESSION_HANDLER_NAME_FMT "srv_sess_fd%03d"  // pthread name is max 15 chars
-
 typedef struct srvsession_handler_thread_record {
   struct sqc_thread_record thd_;
 
@@ -179,19 +177,16 @@ static inline sqc_result_t
 s_srvsession_handler_create(srvsession_handler_thread_t *tptr, int fd,
                             rpc_session_server_t session, sqc_chrono_t interval) {
   sqc_result_t rc = SQC_RESULT_INVALID_ARGS;
-  char name[32];  // Truncated to 15 chars by sqc_thread
 
   sqc_msg_debug(5, "called.\n");
 
   if (likely(fd >= 0 && session != NULL && interval >= 1000 * 1000)) {
-    // Named by fd to match the "fd=" logs of the handler
-    (void)snprintf(name, sizeof(name), SRVSESSION_HANDLER_NAME_FMT, fd);
     if ((rc = sqc_thread_create_with_size((sqc_thread_t *)tptr,
                                           sizeof(srvsession_handler_thread_record),
                                           s_srvsession_handler_main,
                                           s_srvsession_handler_finalize,
                                           s_srvsession_handler_freeup,
-                                          name,
+                                          "srvsession_handler_thread",
                                           NULL)) == SQC_RESULT_OK) {
       (*tptr)->rwlck_ = NULL;
       if ((rc = sqc_rwlock_create(&((*tptr)->rwlck_))) == SQC_RESULT_OK) {

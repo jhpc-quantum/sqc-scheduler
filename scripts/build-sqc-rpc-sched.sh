@@ -7,18 +7,12 @@
 #   * protobuf / protobuf-c / jwt-cpp   ... build-sqc-rpc-sched-deps.sh
 #   * REX APIS (rex-apis)               ... build-rex-apis-deps.sh + build-rex-apis.sh
 #   * gRPC Job Broker (grpc-job-broker) ... build-grpc-job-broker-deps.sh + build-grpc-job-broker.sh
-#   * MUNGE                             ... OS package, or build-sqc-rpc-sched-deps.sh
-#                                           when BUILD_MUNGE=ON
 #
 # Therefore this script alone is sufficient to rebuild sqc-rpc-sched after
 # modifying its source code.
 #
 # Usage:
 #   ./build-sqc-rpc-sched.sh
-#
-# Environment variables:
-#   BUILD_MUNGE            ON to use MUNGE built by build-sqc-rpc-sched-deps.sh
-#                          (default: OFF, use the OS package).
 #
 
 # Load common path definitions and helper functions.
@@ -37,18 +31,6 @@
 [ -d "${GRPC_JOB_BROKER_INSTALL_PREFIX}" ] \
     || die "gRPC Job Broker not found in ${GRPC_JOB_BROKER_INSTALL_PREFIX}: run build-grpc-job-broker.sh first"
 
-# MUNGE built from source (optional).
-MUNGE_CONFIGURE_ARGS=()
-case "${BUILD_MUNGE}" in
-    ON)
-        MUNGE_CONFIGURE_ARGS+=("--with-munge=${MUNGE_INSTALL_PREFIX}")
-        [ -f "${MUNGE_INSTALL_PREFIX}/include/munge.h" ] \
-            || die "MUNGE not found in ${MUNGE_INSTALL_PREFIX}: run build-sqc-rpc-sched-deps.sh first"
-        ;;
-    OFF) ;;
-    *) die "BUILD_MUNGE must be ON or OFF: ${BUILD_MUNGE}" ;;
-esac
-
 log_info "building sqc-rpc-sched in ${SQC_RPC_SCHED_SRC_DIR}"
 cd "${SQC_RPC_SCHED_SRC_DIR}" || die "failed to cd into source directory: ${SQC_RPC_SCHED_SRC_DIR}"
 
@@ -58,7 +40,6 @@ cd "${SQC_RPC_SCHED_SRC_DIR}" || die "failed to cd into source directory: ${SQC_
             --with-jwt-cpp="${JWT_CPP_INSTALL_PREFIX}" \
             --with-rexapis="${REX_APIS_INSTALL_PREFIX}" \
             --with-jobbroker="${GRPC_JOB_BROKER_INSTALL_PREFIX}" \
-            "${MUNGE_CONFIGURE_ARGS[@]}" \
     || die "configure of sqc-rpc-sched failed"
 
 make -j "${MAKE_JOBS}" || die "build of sqc-rpc-sched failed"

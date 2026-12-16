@@ -109,11 +109,10 @@ s_lock_fd(FILE *fd, bool cmd) {
 
 static inline void
 s_lock(void) {
-  (void)pthread_mutex_lock(&s_log_lock);
-  // File lock only for multiple processes sharing the log file
   if (likely(s_do_multi_process == true &&
              s_log_dst == SQC_LOG_EMIT_TO_FILE &&
              s_log_fd != NULL)) {
+    (void)pthread_mutex_lock(&s_log_lock);
     if (likely(s_is_fd_locked == false)) {
       s_lock_fd(s_log_fd, true);
       s_is_fd_locked = true;
@@ -296,9 +295,7 @@ static inline size_t
 s_get_date_str(char *buf, size_t buf_len) {
   const char *fmt = "[%a %h %d %T %Z %Y]";
   time_t x = time(NULL);
-  struct tm tm;
-
-  return strftime(buf, buf_len, fmt, localtime_r(&x, &tm));
+  return strftime(buf, buf_len, fmt, localtime(&x));
 }
 
 static inline int
@@ -306,14 +303,12 @@ s_get_rotate_str(char *buf, size_t buf_len, const char *str, int suf) {
   int ret, rlen = 0;
   const char *fmt = "%Y%m%d-%H%M%S";
   time_t x = time(NULL);
-  struct tm tm;
-
   ret = snprintf(buf, buf_len, "%s.", str);
   if (ret < 0 || (size_t) ret >= buf_len) {
     return -1;
   }
   rlen = ret;
-  ret = (int) strftime(&buf[rlen], buf_len - (size_t) rlen, fmt, localtime_r(&x, &tm));
+  ret = (int) strftime(&buf[rlen], buf_len - (size_t) rlen, fmt, localtime(&x));
   if (ret == 0) {
     return -1;
   }
@@ -370,9 +365,10 @@ s_do_log_rotate_nolock(size_t msg_len) {
   }
   (void)fflush(s_log_fd);
   (void)fclose(s_log_fd);
-  s_log_fd = NULL;
-  // Keep logging to the same file even if rename fails
-  (void)rename(s_log_arg, rname);
+  ret = rename(s_log_arg, rname);
+  if (ret < 0) {
+    return;
+  }
   s_log_fd = fopen(s_log_arg, "a+");
   return;
 }

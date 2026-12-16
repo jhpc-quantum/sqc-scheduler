@@ -30,9 +30,6 @@ __BEGIN_DECLS
 #define SQC_RPC_SCHED_RESULT_MAX_SIZE 64 * 1024
 #define SQC_RPC_SCHED_USER_TOKEN_MAX_SIZE 1024
 
-/* High priority jobs (priority >= this) may preempt low priority jobs (below this) */
-#define SQC_RPC_SCHED_HIGH_PRIORITY_MIN 7
-
 /* Request Invoker(Priority Queue) */
 #define SQC_RPC_SCHED_PQ_NUM (SQC_RPC_SCHED_MAX_PRIORITY + 1)
 #define SQC_RPC_SCHED_PQ_LEN 100LL
@@ -42,12 +39,6 @@ __BEGIN_DECLS
 /* DB */
 #define SQC_RPC_SCHED_DB_FILE APP_VARDIR "/sqc-scheduler.db"
 #define SQC_RPC_SCHED_DB_TIMEOUT 3000
-
-/* Backend Info Cache */
-#define SQC_RPC_SCHED_BACKEND_INFO_CONFIGURATION_TTL (3LL * 3600LL * 1000LL * 1000LL * 1000LL) // 3h
-#define SQC_RPC_SCHED_BACKEND_INFO_PROPERTIES_TTL (3LL * 3600LL * 1000LL * 1000LL * 1000LL) // 3h
-// gRPC default max receive (4MB) minus 64KB for reply message and protobuf overhead
-#define SQC_RPC_SCHED_BACKEND_INFO_MAX_SIZE (4 * 1024 * 1024 - 64 * 1024)
 
 /* Server Session */
 #define SQC_RPC_SCHED_SRV_ADDR_PORT "127.0.0.1:30001"

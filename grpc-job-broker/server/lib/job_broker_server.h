@@ -59,10 +59,6 @@ typedef int64_t (*adm_set_user_group_status_handler_t)(const char *token, const 
                                                        const char *group_id, bool enabled,
                                                        char **reply_msg);
 
-// Function pointer of 'backend_info' handler.
-typedef int64_t (*backend_info_handler_t)(const char *token, int32_t kind, char **info,
-                                          char **reply_msg);
-
 // Set of function pointers for RPC handlers.
 typedef struct  {
   submit_job_handler_t submit_job;
@@ -75,7 +71,6 @@ typedef struct  {
   adm_set_user_status_handler_t adm_set_user_status;
   adm_set_group_exec_time_limit_handler_t adm_set_group_exec_time_limit;
   adm_set_user_group_status_handler_t adm_set_user_group_status;
-  backend_info_handler_t backend_info;
 } job_broker_handlers_t;
 
 // Initialize a job_broker_handlers_t object.
@@ -123,10 +118,6 @@ adm_set_group_exec_time_limit_handler(void);
 // Returns a function for an administrator to set status of a user-group association.
 adm_set_user_group_status_handler_t
 adm_set_user_group_status_handler(void);
-
-// Returns a function for getting information of the backend.
-backend_info_handler_t
-backend_info_handler(void);
 
 // Create an array of 'grpc_job_info' objects.
 int64_t
