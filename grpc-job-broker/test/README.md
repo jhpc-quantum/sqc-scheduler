@@ -4,19 +4,21 @@ This directory contains shell scripts for testing job broker and client.
 
 ## Run Test
 
-Install `job_broker_server` and `job_broker_client` following
+Install `grpc_server` and `grpc_client` following
 the instruction written in `../README.md`.
 
-Run `job_broker_server`.
+Run `grpc_server`.
 
 ```
-$ /usr/local/job_broker/bin/job_broker_server 0.0.0.0:10080
+$ /usr/local/grpc-job-broker/bin/grpc_server 0.0.0.0:10080
 ```
 
 Open another terminal and execute a test script in this directory.
+Set `JOB_BROKER_CLIENT` to the path of `grpc_client`.
 For example:
 
 ```
+$ export JOB_BROKER_CLIENT=/usr/local/grpc-job-broker/bin/grpc_client
 $ ./submit_and_status.sh
 job submitted: job_id=2254e7fb-c9f9-4d8a-9110-89f8ed8a18bd
 retrieved job status job_id=2254e7fb-c9f9-4d8a-9110-89f8ed8a18bd: 3 (JOB_STATUS_RUNNING)

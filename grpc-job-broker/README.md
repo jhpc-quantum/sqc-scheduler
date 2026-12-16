@@ -2,52 +2,9 @@
 
 ## Build
 
-### 1. Install the necessary packages
+See [Build and Install gRPC Job Broker](../docs/BUILD_MANUAL.md#build-and-install-grpc-job-broker).
 
-Ubuntu 24.04/26.04
-```
-$ sudo apt install build-essential cmake libtool pkg-config libssl-dev autoconf
-```
-
-Rocky Linux 10.2
-```
-$ sudo dnf install epel-release
-$ sudo dnf config-manager --set-enabled crb
-$ sudo dnf groupinstall "Development Tools"
-$ sudo dnf install cmake openssl-devel boost-devel python3-devel libuuid-devel
-```
-
-### 2. Build and Install gRPC
-
-```
-$ git clone --recurse-submodules -b v1.66.0 --depth 1 --shallow-submodules https://github.com/grpc/grpc
-$ cd grpc
-$ mkdir -p cmake/build
-$ cd cmake/build
-$ cmake -DgRPC_INSTALL=ON -DgRPC_BUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX=/usr/local/grpc ../..
-$ make -j 4
-$ sudo make install
-$ cd ../..
-```
-
-protobuf (Protocol Buffers) is also installed under `/usr/local/grpc`.
-Please note that gRPC doesn't work correctly in combination with other
-versions of protobuf.  Use `/usr/local/grpc/bin/protoc` to compile
-a message definition file (`*.proto`) of gRPC.
-
-### 3. Build gRPC Job Broker
-
-Change the current working directory to the top directory of gRPC
-Job Broker source, then execute the following.
-
-```
-$ PATH=/usr/local/grpc/bin:$PATH
-$ mkdir build
-$ cd build
-$ cmake -DCMAKE_INSTALL_PREFIX=/usr/local/grpc-job-broker ..
-$ make
-$ sudo make install
-```
+The following steps assume that it is installed in `/usr/local/grpc-job-broker`.
 
 ## Run Test
 
@@ -174,17 +131,20 @@ $ unset http_proxy https_proxy
 
 Execute the client.
 ```
-$ /usr/local/grpc-job-broker/bin/grpc_client submit --remark='remark text' rqc-rest 2 /tmp/sample.qasm qasm 1000
+$ /usr/local/grpc-job-broker/bin/grpc_client submit --remark='remark text' dummy 2 /tmp/sample.qasm qasm 1000
 ```
 
-The command requests a job creation to the scheduler, where `rqc-rest` is QC type,
-`2` is priority of the job, `/path/to/test.qasm` is a path to QASM file and `1000`
+The command requests a job creation to the scheduler, where `dummy` is QC type,
+`2` is priority of the job, `/tmp/sample.qasm` is a path to QASM file and `1000`
 is the number of shots respectively.
 
 Upon success, the the server issues a job ID.
 
 ```
-[INFO ] reply: result_code=0, message=, job_id=d4d22952-3159-4c7c-864c-89560700d552
+result: success
+code: 0
+message:
+job_id: d4d22952-3159-4c7c-864c-89560700d552
 ```
 
 The following command gets status of the submitted job.
@@ -196,7 +156,13 @@ $ /usr/local/grpc-job-broker/bin/grpc_client status d4d22952-3159-4c7c-864c-8956
 where `d4d22952-...-89560700d552` is a job ID issued by the scheduler.
 A reply from the scheduler is printed on standard out.
 ```
-[INFO ] reply: result_code=0, message=, job_status=4, computation_result={ (snip) }
+result: success
+code: 0
+message:
+job status:
+  status: 4
+  qc_job_id:
+  qc_result: { (snip) }
 ```
 
 To cancel the submitted job, execute `grpc_client` with `cancel` sub-command.
@@ -205,9 +171,11 @@ To cancel the submitted job, execute `grpc_client` with `cancel` sub-command.
 $ /usr/local/grpc-job-broker/bin/grpc_client cancel d4d22952-3159-4c7c-864c-89560700d552
 ```
 
-Upon success, the the server replies a message with `result_code=0`.
+Upon success, the the server replies a message with `code: 0`.
 ```
-[INFO ] reply: result_code=0, message=
+result: success
+code: 0
+message:
 ```
 
 Since `grpc_client cancel` sets status of the job to *cancelled*, you can still get
@@ -218,9 +186,11 @@ the entire data record of the job from the scheduler.
 $ /usr/local/grpc-job-broker/bin/grpc_client delete d4d22952-3159-4c7c-864c-89560700d552
 ```
 
-Upon success, the the server replies a message with `result_code=0`.
+Upon success, the the server replies a message with `code: 0`.
 ```
-[INFO ] reply: result_code=0, message=
+result: success
+code: 0
+message:
 ```
 
 ## Build Simple SQC Server
@@ -231,19 +201,17 @@ procedure below:
 
 ### 1. Install the necessary packages
 
-Same as the default "Build" procedure.
+See [Build Simple SQC Scheduler](../docs/BUILD_SIMPLESQC.md#prerequisites).
 
 ### 2. Build and Install gRPC
 
-Same as the default "Build" procedure.
+See "Build and Install gRPC" in
+[Build and Install gRPC Job Broker](../docs/BUILD_MANUAL.md#build-and-install-grpc-job-broker).
 
 ### 3. Install jwt-cpp
 
-```
-$ git clone https://github.com/Thalhammer/jwt-cpp.git
-$ sudo mkdir -p /usr/local/jwt-cpp
-$ sudo cp -r jwt-cpp/include /usr/local/jwt-cpp
-```
+See "Install jwt-cpp" in
+[Build Super Quantum Computer RPC Scheduler](../docs/BUILD_MANUAL.md#build-super-quantum-computer-rpc-scheduler).
 
 ### 4. Build gRPC Request Broker with Simple SQC Server
 

@@ -41,9 +41,6 @@ GRPC_JOB_BROKER_SRC_DIR="${GRPC_JOB_BROKER_SRC_DIR:-${PROJECT_ROOT}/grpc-job-bro
 # Local source directory for sqc-rpc-sched.
 SQC_RPC_SCHED_SRC_DIR="${SQC_RPC_SCHED_SRC_DIR:-${PROJECT_ROOT}/sqc-rpc-sched}"
 
-# Installation prefix for Microsoft C++ REST SDK.
-CPPRESTSDK_INSTALL_PREFIX="${CPPRESTSDK_INSTALL_PREFIX:-${EXTERNAL_ROOT}/cpprestsdk}"
-
 # Installation prefix for gRPC and its matching protobuf.
 GRPC_INSTALL_PREFIX="${GRPC_INSTALL_PREFIX:-${EXTERNAL_ROOT}/grpc}"
 
@@ -53,11 +50,17 @@ PROTOBUF_INSTALL_PREFIX="${PROTOBUF_INSTALL_PREFIX:-${EXTERNAL_ROOT}/protobuf}"
 # Installation prefix for protobuf-c.
 PROTOBUF_C_INSTALL_PREFIX="${PROTOBUF_C_INSTALL_PREFIX:-${EXTERNAL_ROOT}/protobuf-c}"
 
-# Installation prefix for MUNGE.
+# Set to ON to build MUNGE from source (Fugaku only; default: use the OS package).
+BUILD_MUNGE="${BUILD_MUNGE:-OFF}"
+
+# Installation prefix for MUNGE (used only when BUILD_MUNGE is ON).
 MUNGE_INSTALL_PREFIX="${MUNGE_INSTALL_PREFIX:-${EXTERNAL_ROOT}/munge}"
 
 # Installation prefix for the header-only jwt-cpp dependency.
 JWT_CPP_INSTALL_PREFIX="${JWT_CPP_INSTALL_PREFIX:-${EXTERNAL_ROOT}/jwt-cpp}"
+
+# Installation prefix of quantum-system-client (used only when IBM DACC is enabled).
+QUANTUM_SYSTEM_CLIENT_INSTALL_PREFIX="${QUANTUM_SYSTEM_CLIENT_INSTALL_PREFIX:-${EXTERNAL_ROOT}/quantum-system-client}"
 
 # Installation prefix for rex-apis outputs.
 REX_APIS_INSTALL_PREFIX="${REX_APIS_INSTALL_PREFIX:-${EXTERNAL_ROOT}/rex-apis}"
@@ -73,6 +76,9 @@ SIMPLE_SQC_INSTALL_PREFIX="${SIMPLE_SQC_INSTALL_PREFIX:-${EXTERNAL_ROOT}/simple-
 
 # Number of parallel make jobs.
 MAKE_JOBS="${MAKE_JOBS:-4}"
+
+# Set to 1 to rebuild dependency libraries even if already installed.
+FORCE_DEPS_BUILD="${FORCE_DEPS_BUILD:-0}"
 
 # vcpkg target triplet used when installing minio-cpp / libzippp.
 VCPKG_DEFAULT_TRIPLET="${VCPKG_DEFAULT_TRIPLET:-x64-linux}"
@@ -126,6 +132,18 @@ clone_repo() {
     fi
 }
 
+# dep_installed <name> <marker-file>
+# Return 0 (skip build) if the marker exists and FORCE_DEPS_BUILD is not 1.
+dep_installed() {
+    local name="$1"
+    local marker="$2"
+    if [ "${FORCE_DEPS_BUILD}" != "1" ] && [ -e "${marker}" ]; then
+        log_info "${name} already installed (${marker} found, skip)"
+        return 0
+    fi
+    return 1
+}
+
 # install_jwt_cpp
 # Install the header-only jwt-cpp library (used by both grpc-c-wrapper and
 # sqc-rpc-sched).  The headers are copied to ${JWT_CPP_PREFIX}/include.
@@ -173,8 +191,7 @@ clean_grpc_job_broker() {
 clean_sqc_rpc_sched() {
     log_step "Cleaning installed sqc-rpc-sched artifacts"
     rm -f "${SQC_RPC_SCHED_INSTALL_PREFIX}/bin/sqc_rpc_sched" \
-          "${SQC_RPC_SCHED_INSTALL_PREFIX}/bin/sqc_rpc_client" \
-          "${SQC_RPC_SCHED_INSTALL_PREFIX}/bin/sqc_rpc_perf_client"
+          "${SQC_RPC_SCHED_INSTALL_PREFIX}/bin/sqc_rpc_client"
     rm -f "${SQC_RPC_SCHED_INSTALL_PREFIX}"/lib/libsqc_*
     rm -f "${SQC_RPC_SCHED_INSTALL_PREFIX}"/include/sqc_*.h
 }

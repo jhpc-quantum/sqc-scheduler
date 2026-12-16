@@ -967,7 +967,7 @@ void test_dbmgr_db_job_info_insert_record(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const size_t remark_len = strlen(remark);
@@ -1062,7 +1062,7 @@ void test_dbmgr_db_job_info_select_all(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const size_t remark_len = strlen(remark);
@@ -1161,7 +1161,7 @@ void test_dbmgr_db_job_info_deserialize_all(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const size_t remark_len = strlen(remark);
@@ -1271,7 +1271,7 @@ void test_dbmgr_db_job_info_create_destroy(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const size_t remark_len = strlen(remark);
@@ -1353,7 +1353,7 @@ void test_dbmgr_db_job_info_clear_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1424,7 +1424,7 @@ void test_dbmgr_db_job_info_update_queued_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1494,7 +1494,7 @@ void test_dbmgr_db_job_info_update_running_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1564,7 +1564,7 @@ void test_dbmgr_db_job_info_update_done_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1634,7 +1634,7 @@ void test_dbmgr_db_job_info_update_cancelled_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1704,7 +1704,7 @@ void test_dbmgr_db_job_info_update_error_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1774,7 +1774,7 @@ void test_dbmgr_db_job_info_update_deleted_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1845,7 +1845,7 @@ void test_dbmgr_db_job_info_update_qc_job_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1911,7 +1911,7 @@ void test_dbmgr_db_job_info_update_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *result = "test-result";
@@ -1978,7 +1978,7 @@ void test_dbmgr_db_job_info_update_exec_time_estimate_msec(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const uint64_t exec_time_estimate_msec = 123456789;
@@ -2045,7 +2045,7 @@ void test_dbmgr_db_job_info_update_exec_time_msec(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_RQC_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const uint64_t exec_time_msec = 987654321;

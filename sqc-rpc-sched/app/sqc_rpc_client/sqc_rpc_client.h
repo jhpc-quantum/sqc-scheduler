@@ -91,3 +91,6 @@ subcmd_adm_set_group_exec_time_limit_main(int argc, char *argv[], int arg_index)
 
 sqc_result_t
 subcmd_adm_set_user_group_status_main(int argc, char *argv[], int arg_index);
+
+sqc_result_t
+subcmd_backend_info_main(int argc, char *argv[], int arg_index);

@@ -37,11 +37,11 @@ job_broker_service_impl::submit_job(grpc::ServerContext* context,
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: token=%s, priority=%u, qprogram=%zu bytes, "
+    msg_info("%s: Received a request: token=%zu bytes, priority=%u, qprogram=%zu bytes, "
              "shots=%zu, qc_type=%d, transpiler=%ld, remark=%s, "
              "has_user_token=%s, group_id=%s\n",
              log_prefix,
-             token.c_str(),
+             token.size(),
              static_cast<unsigned int>(request->priority()),
              request->qprogram().size(),
              static_cast<size_t>(request->shots()),
@@ -125,8 +125,8 @@ job_broker_service_impl::job_status(grpc::ServerContext* context,
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: job_id=%s, token=%s\n",
-             log_prefix, request->job_id().c_str(), token.c_str());
+    msg_info("%s: Received a request: job_id=%s, token=%zu bytes\n",
+             log_prefix, request->job_id().c_str(), token.size());
 
     // Get status of the job.
     auto handle_job_status = job_status_handler();
@@ -197,8 +197,8 @@ job_broker_service_impl::cancel_job(grpc::ServerContext* context,
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: job_id=%s, token=%s\n",
-             log_prefix, request->job_id().c_str(), token.c_str());
+    msg_info("%s: Received a request: job_id=%s, token=%zu bytes\n",
+             log_prefix, request->job_id().c_str(), token.size());
 
     // Cancel the job.
     auto handle_cancel_job = cancel_job_handler();
@@ -241,8 +241,8 @@ job_broker_service_impl::delete_job(grpc::ServerContext* context,
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: job_id=%s, token=%s\n",
-             log_prefix, request->job_id().c_str(), token.c_str());
+    msg_info("%s: Received a request: job_id=%s, token=%zu bytes\n",
+             log_prefix, request->job_id().c_str(), token.size());
 
     // Delete the job.
     auto handle_delete_job = delete_job_handler();
@@ -287,7 +287,7 @@ job_broker_service_impl::job_list(grpc::ServerContext* context,
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: token=%s\n", log_prefix, token.c_str());
+    msg_info("%s: Received a request: token=%zu bytes\n", log_prefix, token.size());
 
     // Get information about the submitted jobs.
     auto handle_job_list = job_list_handler();
@@ -348,9 +348,9 @@ job_broker_service_impl::adm_del_jobs(grpc::ServerContext* context,
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: user_id=%s, from_time=%lld, to_time=%lld, token=%s\n",
+    msg_info("%s: Received a request: user_id=%s, from_time=%lld, to_time=%lld, token=%zu bytes\n",
              log_prefix, request->user_id().c_str(), (long long) request->from_time(),
-             (long long) request->from_time(), token.c_str());
+             (long long) request->from_time(), token.size());
 
     // Delete the job.
     auto handle_adm_del_jobs = adm_del_jobs_handler();
@@ -395,8 +395,8 @@ job_broker_service_impl::adm_add_user(grpc::ServerContext* context,
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: user_id=%s, token=%s\n",
-             log_prefix, request->user_id().c_str(), token.c_str());
+    msg_info("%s: Received a request: user_id=%s, token=%zu bytes\n",
+             log_prefix, request->user_id().c_str(), token.size());
 
     // Add a user.
     auto handle_adm_add_user = adm_add_user_handler();
@@ -439,11 +439,11 @@ job_broker_service_impl::adm_set_user_status(grpc::ServerContext* context,
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: user_id=%s, enabled=%s, token=%s\n",
+    msg_info("%s: Received a request: user_id=%s, enabled=%s, token=%zu bytes\n",
              log_prefix,
              request->user_id().c_str(),
              request->enabled() ? "true" : "false",
-             token.c_str());
+             token.size());
 
     // Add a user.
     auto handle_adm_set_user_status = adm_set_user_status_handler();
@@ -490,9 +490,9 @@ job_broker_service_impl::adm_set_group_exec_time_limit(grpc::ServerContext *cont
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: user_id=%s, exec_time_limit=%ld, token=%s\n",
+    msg_info("%s: Received a request: user_id=%s, exec_time_limit=%ld, token=%zu bytes\n",
              log_prefix, request->group_id().c_str(),
-             request->exec_time_limit(), token.c_str());
+             request->exec_time_limit(), token.size());
 
 
     // Set exec_time_limit.
@@ -538,9 +538,9 @@ job_broker_service_impl::adm_set_user_group_status(grpc::ServerContext *context,
 
   try {
     std::string token = strip_text(request->token());
-    msg_info("%s: Received a request: user_id=%s, group_id=%s, enabled=%s, token=%s\n",
+    msg_info("%s: Received a request: user_id=%s, group_id=%s, enabled=%s, token=%zu bytes\n",
              log_prefix, request->user_id().c_str(), request->group_id().c_str(),
-             request->enabled() ? "true" : "false", token.c_str());
+             request->enabled() ? "true" : "false", token.size());
 
     // Set the user-group association status.
     auto handle_adm_set_user_group_status = adm_set_user_group_status_handler();
@@ -570,6 +570,61 @@ job_broker_service_impl::adm_set_user_group_status(grpc::ServerContext *context,
     msg_error("%s: An exception occurred while replying a message\n", log_prefix);
   }
 
+  free(reply_msg);
+  return grpc::Status::OK;
+}
+
+//
+// gRPC handler for 'backend_info' request.
+//
+grpc::Status
+job_broker_service_impl::backend_info(grpc::ServerContext *context,
+                                      const backend_info_request *request,
+                                      backend_info_reply *reply) {
+  static constexpr char log_prefix[] = "gRPC-BACKEND_INFO";
+  static_cast<void>(context);
+  result_t code = RESULT_ANY_RUNTIME_ERROR;
+  char* info = nullptr;
+  char* reply_msg = nullptr;
+
+  try {
+    std::string token = strip_text(request->token());
+    msg_info("%s: Received a request: kind=%d, token=%zu bytes\n",
+             log_prefix, static_cast<int>(request->kind()), token.size());
+
+    // Get information of the backend.
+    auto handle_backend_info = backend_info_handler();
+    code = handle_backend_info(token.c_str(), static_cast<int32_t>(request->kind()), &info,
+                               &reply_msg);
+    if (code == RESULT_OK) {
+      msg_debug(5, "%s: Got backend information\n", log_prefix);
+    } else {
+      msg_debug(5, "%s: Failed to get backend information: code=%ld, kind=%d\n",
+                log_prefix, static_cast<long>(code), static_cast<int>(request->kind()));
+    }
+  } catch (...) {
+    msg_error("%s: An exception occurred while getting backend information\n", log_prefix);
+  }
+
+  try {
+    // Send a reply.
+    reply->set_code(code);
+    reply->set_message(reply_msg == nullptr ? "" : reply_msg);
+    if (code == RESULT_OK) {
+      if (info == nullptr) {
+        msg_warning("%s: Missing info in the reply\n", log_prefix);
+      } else {
+        reply->set_info(std::string(info));
+      }
+    }
+    msg_info("%s: Send a reply: code=%ld, message=%s, info=%zu bytes\n",
+             log_prefix, static_cast<long>(reply->code()), reply->message().c_str(),
+             reply->info().size());
+  } catch (...) {
+    msg_error("%s: An exception occurred while replying a message\n", log_prefix);
+  }
+
+  free(info);
   free(reply_msg);
   return grpc::Status::OK;
 }

@@ -2,8 +2,6 @@
 #include "sqc_rpc_sched_util.h"
 #include "dbmgr.h"
 
-#include "req_invoker.h"
-
 #include "job_sched_scheduling_algo.h"
 #include "job_sched_fair_share.h"
 
@@ -21,12 +19,22 @@ typedef struct fair_share_sched_group_entry {
 } fair_share_sched_group_entry_t;
 
 /*
+ * Node in a priority's requeue list of preempted jobs, sorted by creation time.
+ */
+typedef struct fair_share_sched_requeue_entry {
+  dbmgr_job_info_t ji_ptr;
+  sqc_chrono_t created_time;
+  struct fair_share_sched_requeue_entry *next;
+} fair_share_sched_requeue_entry_t;
+
+/*
  * Per-priority context (one per priority level, s_pq_ctx[priority]).
- * - rwlck_: guards group_map, head/cursor, and rr_count together
+ * - rwlck_: guards group_map, head/cursor, rr_count and requeue_head together
  * - group_map: group_id -> group, for O(1) lookup on enqueue
  * - head: fixed anchor (set once, never moves)
  * - cursor: current round-robin position
  * - rr_count: # of groups in the list; bounds one dispatch scan
+ * - requeue_head: preempted jobs, checked before the groups
  *
  *     head --> [A] --next--> [B] --next--> [C] --+
  *               ^                                |
@@ -44,20 +52,11 @@ typedef struct fair_share_sched_priority_ctx {
   fair_share_sched_group_entry_t *head;
   fair_share_sched_group_entry_t *cursor;
   size_t rr_count;
+  fair_share_sched_requeue_entry_t *requeue_head;
 } fair_share_sched_priority_ctx_t;
 
 static fair_share_sched_priority_ctx_t s_pq_ctx[SQC_RPC_SCHED_PQ_NUM];
 static bool s_initialized = false;
-
-/*
- * signature matches req_invoker_invoke(). Kept as a settable function
- * pointer (not a hardcoded call) so a caller could register a different
- * invoker in the future; currently only white-box unit tests do this.
- */
-typedef sqc_result_t (*fair_share_sched_req_invoker_fn_t)(const dbmgr_job_info_t);
-
-// defaults to the real req_invoker; swappable via direct assignment
-static fair_share_sched_req_invoker_fn_t s_req_invoker_invoke = req_invoker_invoke;
 
 static void
 s_fair_share_sched_group_freeup(void *val) {
@@ -80,12 +79,20 @@ s_fair_share_sched_group_q_freeup(void **val) {
 
 
 /*
- * Free every priority context's group_map, rwlock, and round-robin state.
- * (group_map destroy also frees each group's job queue/group_id)
+ * Free every priority context's group_map, rwlock, round-robin state and
+ * requeue list. (group_map destroy also frees each group's job queue/group_id;
+ * the jobs themselves are freed by DB Mgr)
  */
 static void
 s_fair_share_sched_priority_contexts_teardown(void) {
   for (int i = 0; i < SQC_RPC_SCHED_PQ_NUM; i++) {
+    while (s_pq_ctx[i].requeue_head != NULL) {
+      fair_share_sched_requeue_entry_t *rq = s_pq_ctx[i].requeue_head;
+
+      s_pq_ctx[i].requeue_head = rq->next;
+      free(rq);
+    }
+
     if (s_pq_ctx[i].group_map != NULL) {
       sqc_hashmap_destroy(&s_pq_ctx[i].group_map, true);
       s_pq_ctx[i].group_map = NULL;
@@ -264,6 +271,7 @@ s_fair_share_sched_initialize(void) {
     s_pq_ctx[pri].head = NULL;
     s_pq_ctx[pri].cursor = NULL;
     s_pq_ctx[pri].rr_count = 0;
+    s_pq_ctx[pri].requeue_head = NULL;
   }
 
   sqc_msg_info("Registering %zu groups across all priorities\n", gi_arr_len);
@@ -337,14 +345,11 @@ s_fair_share_sched_finalize(void) {
 
 
 /*
- * Enqueue a job into its group's queue.
- * transition_to_queued controls whether the job's DB status is transitioned
- * to QUEUED after a successful enqueue:
- * - true: new submission, currently CREATED -> QUEUED.
- * - false: restore-time re-enqueue, already QUEUED in DB.
+ * Enqueue a job (already QUEUED in DB) into its group's queue.
+ * A worker may take the job at once, so do not touch it after the put.
  */
 static inline sqc_result_t
-s_fair_share_sched_enqueue(const dbmgr_job_info_t ji_ptr, bool transition_to_queued) {
+s_fair_share_sched_enqueue(const dbmgr_job_info_t ji_ptr) {
   sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
   char *job_id = NULL;
   char *group_id = NULL;
@@ -413,20 +418,6 @@ s_fair_share_sched_enqueue(const dbmgr_job_info_t ji_ptr, bool transition_to_que
 
   sqc_msg_info("Job enqueued: job_id=%s\n", job_id);
 
-  if (transition_to_queued == true) {
-    rc = dbmgr_set_job_status_queued(ji_ptr);
-    if (rc != SQC_RESULT_OK) {
-      sqc_msg_error("Failed to transition status to queued: job_id=%s, err_msg=%s\n",
-                    job_id, sqc_error_get_string(rc));
-
-      if (dbmgr_set_job_status_error(ji_ptr) != SQC_RESULT_OK) {
-        sqc_msg_error("Failed to transition status to error: job_id=%s\n", job_id);
-      }
-    }
-
-    rc = SQC_RESULT_OK;
-  }
-
 error:
   free(job_id);
   job_id = NULL;
@@ -437,15 +428,39 @@ error:
 }
 
 
+// Pick the next job with priority >= min_priority; SQC_RESULT_NOT_FOUND if none
 static inline sqc_result_t
-s_fair_share_sched_dispatch(void) {
+s_fair_share_sched_select_next(uint8_t min_priority, dbmgr_job_info_t *ji_ptr) {
   sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
-  dbmgr_job_info_t ji_ptr = NULL;
+
+  if (ji_ptr == NULL || min_priority > SQC_RPC_SCHED_MAX_PRIORITY) {
+    sqc_msg_error("Invalid args: ji_ptr=%p, min_priority=%u\n", (void *)ji_ptr, min_priority);
+    return SQC_RESULT_INVALID_ARGS;
+  }
+
+  *ji_ptr = NULL;
 
   // Always search from the highest priority queue down,
-  // and search again from the top every time one job is dispatched.
-  for (int pri = SQC_RPC_SCHED_MAX_PRIORITY; pri >= 0; pri--) {
+  // and search again from the top every time one job is selected.
+  for (int pri = SQC_RPC_SCHED_MAX_PRIORITY; pri >= (int)min_priority; pri--) {
     fair_share_sched_priority_ctx_t *ctx = &s_pq_ctx[pri];
+    fair_share_sched_requeue_entry_t *rq = NULL;
+
+    // Preempted jobs go before the groups' round-robin
+    (void)sqc_rwlock_writer_lock(&ctx->rwlck_);
+    {
+      rq = ctx->requeue_head;
+      if (rq != NULL) {
+        ctx->requeue_head = rq->next;
+      }
+    }
+    (void)sqc_rwlock_unlock(&ctx->rwlck_);
+
+    if (rq != NULL) {
+      *ji_ptr = rq->ji_ptr;
+      free(rq);
+      return SQC_RESULT_OK;
+    }
 
     for (size_t rr_pos = 0; rr_pos < ctx->rr_count; rr_pos++) {
       fair_share_sched_group_entry_t *entry;
@@ -468,25 +483,139 @@ s_fair_share_sched_dispatch(void) {
       }
       (void)sqc_rwlock_unlock(&ctx->rwlck_);
 
-      rc = sqc_bbq_get(&entry->group_q, &ji_ptr, dbmgr_job_info_t, wait_time);
-      if (rc == SQC_RESULT_OK && ji_ptr != NULL) {
-        break;
+      rc = sqc_bbq_get(&entry->group_q, ji_ptr, dbmgr_job_info_t, wait_time);
+      if (rc == SQC_RESULT_OK && *ji_ptr != NULL) {
+        return SQC_RESULT_OK;
       }
-      ji_ptr = NULL;
-    }
-
-    if (ji_ptr != NULL) {
-      // Logging is performed within the called function.
-      return s_req_invoker_invoke(ji_ptr);
+      *ji_ptr = NULL;
     }
   }
 
-  return SQC_RESULT_OK;
+  return SQC_RESULT_NOT_FOUND;
+}
+
+
+/*
+ * Put a preempted job (already QUEUED in DB) into its priority's requeue list
+ * in creation order; after jobs with the same creation time.
+ */
+static sqc_result_t
+s_fair_share_sched_requeue(const dbmgr_job_info_t ji_ptr) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  char *job_id = NULL;
+  uint8_t priority = 0;
+  sqc_chrono_t created_time = 0;
+  fair_share_sched_priority_ctx_t *ctx;
+  fair_share_sched_requeue_entry_t *rq = NULL;
+
+  if (ji_ptr == NULL) {
+    sqc_msg_error("Job is invalid: err_msg=%s\n", sqc_error_get_string(SQC_RESULT_INVALID_ARGS));
+    return SQC_RESULT_INVALID_ARGS;
+  }
+
+  rc = dbmgr_ji_get_job_id(ji_ptr, &job_id);
+  if (rc != SQC_RESULT_OK) {
+    sqc_msg_error("Failed to get db job id: err_msg=%s\n", sqc_error_get_string(rc));
+    goto done;
+  }
+
+  rc = dbmgr_ji_get_priority(ji_ptr, &priority);
+  if (rc != SQC_RESULT_OK) {
+    sqc_msg_error("Failed to get priority: job_id=%s, err_msg=%s\n",
+                  job_id, sqc_error_get_string(rc));
+    goto done;
+  }
+
+  if (priority > SQC_RPC_SCHED_MAX_PRIORITY) {
+    rc = SQC_RESULT_INVALID_ARGS;
+    sqc_msg_error("Invalid priority: job_id=%s, priority=%u\n", job_id, priority);
+    goto done;
+  }
+
+  rc = dbmgr_ji_get_created_time(ji_ptr, &created_time);
+  if (rc != SQC_RESULT_OK) {
+    sqc_msg_error("Failed to get created_time: job_id=%s, err_msg=%s\n",
+                  job_id, sqc_error_get_string(rc));
+    goto done;
+  }
+
+  rq = (fair_share_sched_requeue_entry_t *)malloc(sizeof(*rq));
+  if (rq == NULL) {
+    rc = SQC_RESULT_NO_MEMORY;
+    sqc_msg_error("Memory allocation failed for requeue entry: job_id=%s\n", job_id);
+    goto done;
+  }
+  rq->ji_ptr = ji_ptr;
+  rq->created_time = created_time;
+  rq->next = NULL;
+
+  ctx = &s_pq_ctx[priority];
+
+  (void)sqc_rwlock_writer_lock(&ctx->rwlck_);
+  {
+    fair_share_sched_requeue_entry_t **pos = &ctx->requeue_head;
+
+    while (*pos != NULL && (*pos)->created_time <= created_time) {
+      pos = &(*pos)->next;
+    }
+    rq->next = *pos;
+    *pos = rq;
+  }
+  (void)sqc_rwlock_unlock(&ctx->rwlck_);
+
+  sqc_msg_info("Job requeued: job_id=%s, priority=%u\n", job_id, priority);
+
+done:
+  free(job_id);
+
+  return rc;
+}
+
+
+/*
+ * Whether a job with priority >= min_priority is in a requeue list or a
+ * group queue; no job is taken.
+ */
+static bool
+s_fair_share_sched_has_queued(uint8_t min_priority) {
+  if (min_priority > SQC_RPC_SCHED_MAX_PRIORITY) {
+    sqc_msg_error("Invalid args: min_priority=%u\n", min_priority);
+    return false;
+  }
+
+  for (int pri = SQC_RPC_SCHED_MAX_PRIORITY; pri >= (int)min_priority; pri--) {
+    fair_share_sched_priority_ctx_t *ctx = &s_pq_ctx[pri];
+    bool found = false;
+
+    (void)sqc_rwlock_reader_lock(&ctx->rwlck_);
+    {
+      fair_share_sched_group_entry_t *entry = ctx->head;
+
+      found = (ctx->requeue_head != NULL);
+      for (size_t i = 0; found == false && i < ctx->rr_count; i++) {
+        bool empty = true;
+
+        if (sqc_bbq_is_empty(&entry->group_q, &empty) == SQC_RESULT_OK && empty == false) {
+          found = true;
+        }
+        entry = entry->next;
+      }
+    }
+    (void)sqc_rwlock_unlock(&ctx->rwlck_);
+
+    if (found == true) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 
 /*
  * Restore jobs left over from a previous run:
+ * - PREEMPTING jobs: QUEUED, then re-enqueued below with the QUEUED jobs
+ *   (the QC job was cancelled by the cleanup before the start)
  * - RUNNING jobs: CANCELLED (execution was interrupted, can't be resumed)
  * - QUEUED jobs with one of the following qc_type: CANCELLED
  *   The user token isn't available after restart.
@@ -500,11 +629,46 @@ s_fair_share_sched_restore_jobs(void) {
   dbmgr_job_info_t *ji_ptr_arr = NULL;
   size_t arr_len = 0;
   char *job_id = NULL;
+  size_t preempting_found = 0;
+  size_t preempting_queued = 0;
   size_t running_found = 0;
   size_t running_cancelled = 0;
   size_t queued_found = 0;
   size_t queued_cancelled = 0;
   size_t queued_restored = 0;
+
+  // PREEMPTING jobs -> QUEUED (re-enqueued with the QUEUED jobs in creation order)
+  rc = dbmgr_ji_job_find_by_job_status(SQC_RPC_SCHED_JOB_STATUS_PREEMPTING,
+                                       &ji_ptr_arr, &arr_len);
+  if (rc == SQC_RESULT_OK) {
+    preempting_found = arr_len;
+    sqc_msg_info("Found job(preempting): %zu\n", arr_len);
+
+    for (size_t i = 0; i < arr_len; i++) {
+      rc = dbmgr_ji_get_job_id(ji_ptr_arr[i], &job_id);
+      if (rc == SQC_RESULT_OK) {
+        sqc_msg_warning("Scheduler terminated during job preemption. "
+                        "Therefore, the job is queued again: job_id=%s\n", job_id);
+
+        if (dbmgr_set_job_status_queued(ji_ptr_arr[i]) != SQC_RESULT_OK) {
+          sqc_msg_error("Failed to transition status to queued: job_id=%s\n", job_id);
+        } else {
+          preempting_queued++;
+        }
+
+        free(job_id);
+        job_id = NULL;
+      } else {
+        sqc_msg_error("Failed to get job_id for preempting job at index %zu: %s\n", i,
+                      sqc_error_get_string(rc));
+      }
+    }
+  } else {
+    sqc_msg_error("Failed to find job with status preempting: %s\n", sqc_error_get_string(rc));
+  }
+  free(ji_ptr_arr);
+  ji_ptr_arr = NULL;
+  arr_len = 0;
 
   // RUNNING jobs -> CANCELLED
   rc = dbmgr_ji_job_find_by_job_status(SQC_RPC_SCHED_JOB_STATUS_RUNNING,
@@ -584,7 +748,7 @@ s_fair_share_sched_restore_jobs(void) {
                           sqc_error_get_string(rc));
           }
 
-          if (s_fair_share_sched_enqueue(ji_ptr_arr[i], false) != SQC_RESULT_OK) {
+          if (s_fair_share_sched_enqueue(ji_ptr_arr[i]) != SQC_RESULT_OK) {
             break;
           }
           queued_restored++;
@@ -600,8 +764,10 @@ s_fair_share_sched_restore_jobs(void) {
   free(ji_ptr_arr);
   ji_ptr_arr = NULL;
 
-  sqc_msg_info("Job restore summary: running(found=%zu, cancelled=%zu), "
+  sqc_msg_info("Job restore summary: preempting(found=%zu, queued=%zu), "
+               "running(found=%zu, cancelled=%zu), "
                "queued(found=%zu, restored=%zu, cancelled=%zu)\n",
+               preempting_found, preempting_queued,
                running_found, running_cancelled,
                queued_found, queued_restored, queued_cancelled);
 }
@@ -609,7 +775,7 @@ s_fair_share_sched_restore_jobs(void) {
 
 static sqc_result_t
 s_fair_share_sched_submit(const dbmgr_job_info_t ji_ptr) {
-  return s_fair_share_sched_enqueue(ji_ptr, true);
+  return s_fair_share_sched_enqueue(ji_ptr);
 }
 
 
@@ -625,7 +791,9 @@ job_sched_fair_share_get_scheduling_algo(void) {
     .initialize = s_fair_share_sched_initialize,
     .finalize = s_fair_share_sched_finalize,
     .submit = s_fair_share_sched_submit,
-    .dispatch = s_fair_share_sched_dispatch,
+    .select_next = s_fair_share_sched_select_next,
+    .requeue = s_fair_share_sched_requeue,
+    .has_queued = s_fair_share_sched_has_queued,
   };
 
   return &algo;

@@ -34,6 +34,7 @@ enum qc_type_t {
   QC_TYPE_A_OQTOPUSREST_SYSTEM_TOKEN = 7;
   QC_TYPE_A_OQTOPUSREST_USER_TOKEN = 8;
   QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN = 9;
+  QC_TYPE_DUMMY_PARALLEL = 99998;
   QC_TYPE_DUMMY = 99999;
 }
 
@@ -53,6 +54,13 @@ enum job_status_t {
   JOB_STATUS_CANCELLED = 5;
   JOB_STATUS_ERROR = 6;
   JOB_STATUS_DELETED = 7;
+  JOB_STATUS_PREEMPTING = 8;
+}
+
+enum backend_info_kind_t {
+  BACKEND_INFO_KIND_UNKNOWN = 0;
+  BACKEND_INFO_KIND_CONFIGURATION = 1;
+  BACKEND_INFO_KIND_PROPERTIES = 2;
 }
 
 //
@@ -211,6 +219,20 @@ message adm_set_user_group_status_reply {
 }
 
 //
+// BACKEND_INFO request and reply messages.
+//
+message backend_info_request {
+  bytes token = 1;
+  backend_info_kind_t kind = 2;
+}
+
+message backend_info_reply {
+  int64 code = 1;
+  bytes message = 2;
+  optional bytes info = 3;
+}
+
+//
 // gRPC commands.
 //
 service job_broker {
@@ -224,4 +246,5 @@ service job_broker {
   rpc adm_set_user_status(adm_set_user_status_request) returns (adm_set_user_status_reply) {}
   rpc adm_set_group_exec_time_limit(adm_set_group_exec_time_limit_request) returns (adm_set_group_exec_time_limit_reply) {}
   rpc adm_set_user_group_status(adm_set_user_group_status_request) returns (adm_set_user_group_status_reply) {}
+  rpc backend_info(backend_info_request) returns (backend_info_reply) {}
 }

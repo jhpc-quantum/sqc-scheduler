@@ -38,6 +38,8 @@ s_message_id_string(rpc_msg_id_t id) {
     "ADM_SET_GROUP_EXEC_TIME_LIMIT_REPLY",    // 21
     "ADM_SET_USER_GROUP_STATUS_REQUEST",      // 22
     "ADM_SET_USER_GROUP_STATUS_REPLY",        // 23
+    "BACKEND_INFO_REQUEST",                   // 24
+    "BACKEND_INFO_REPLY",                     // 25
   };
   static const char *unknown = "unknown";
 
@@ -83,6 +85,8 @@ s_message_name_string(rpc_msg_id_t id) {
     "ADM_SET_GROUP_EXEC_TIME_LIMIT",  // 21
     "ADM_SET_USER_GROUP_STATUS",      // 22
     "ADM_SET_USER_GROUP_STATUS",      // 23
+    "BACKEND_INFO",                   // 24
+    "BACKEND_INFO",                   // 25
   };
   static const char *unknown = "unknown";
 
@@ -967,6 +971,128 @@ s_pack_adm_set_user_group_status_request(const char *user_id, const char *group_
 }
 
 
+//
+// Serialize a 'backend_info_request' message using protobuf-c.
+//
+static inline sqc_result_t
+s_pack_backend_info_request(sqc_rpc_sched_backend_info_kind_t kind, char **body, size_t *len) {
+  sqc_result_t ret = SQC_RESULT_ANY_FAILURES;
+
+  if (likely(body != NULL && len != NULL)) {
+    BackendInfoRequest request = BACKEND_INFO_REQUEST__INIT;
+    request.kind = (BackendInfoKindT) kind;
+    *len = backend_info_request__get_packed_size(&request);
+    *body = malloc(*len);
+
+    if (likely(*body != NULL)) {
+      (void) backend_info_request__pack(&request, (uint8_t *) *body);
+      ret = SQC_RESULT_OK;
+    } else {
+      ret = SQC_RESULT_NO_MEMORY;
+    }
+
+  } else {
+    ret = SQC_RESULT_INVALID_ARGS;
+  }
+
+  return ret;
+}
+
+
+//
+// Serialize a 'backend_info_reply' message using protobuf-c.
+//
+static inline sqc_result_t
+s_pack_backend_info_reply(sqc_result_t code, const char *msg, const char *info,
+                          char **body, size_t *len) {
+  sqc_result_t ret = SQC_RESULT_ANY_FAILURES;
+  BackendInfoReply reply = BACKEND_INFO_REPLY__INIT;
+  char empty_msg = '\0';
+
+  if (likely(body != NULL && len != NULL)) {
+    reply.code = (int64_t) code;
+    if (msg == NULL) {
+      reply.message.data = (uint8_t *) &empty_msg;
+      reply.message.len = 1u;
+    } else {
+      reply.message.data = (uint8_t *) msg;
+      reply.message.len = strlen(msg) + 1u;
+    }
+
+    if (info == NULL) {
+      reply.has_info = false;
+    } else {
+      reply.has_info = true;
+      reply.info.data = (uint8_t *) info;
+      reply.info.len = strlen(info) + 1u;
+    }
+    *len = backend_info_reply__get_packed_size(&reply);
+    *body = malloc(*len);
+
+    if (likely(*body != NULL)) {
+      (void) backend_info_reply__pack(&reply, (uint8_t *) *body);
+      ret = SQC_RESULT_OK;
+      sqc_msg_debug(5, "Built a backend_info_reply message\n");
+    } else {
+      ret = SQC_RESULT_NO_MEMORY;
+      sqc_msg_error("Failed to build a backend_info_reply message, %s\n",
+                    sqc_error_get_string(ret));
+    }
+
+  } else {
+    ret = SQC_RESULT_INVALID_ARGS;
+    sqc_msg_error("%s\n", sqc_error_get_string(ret));
+  }
+
+  return ret;
+}
+
+
+//
+// Deserialize a 'backend_info_reply' message using protobuf-c.
+//
+static inline sqc_result_t
+s_unpack_backend_info_reply(char *body, size_t len, sqc_result_t *code, char **msg,
+                            char **info) {
+  sqc_result_t ret = SQC_RESULT_ANY_FAILURES;
+
+  if (likely(body != NULL && code != NULL && msg != NULL && info != NULL)) {
+    BackendInfoReply *reply = backend_info_reply__unpack(NULL, len, (uint8_t *) body);
+
+    if (likely(reply != NULL &&
+               RPC_VALIDATE_PROTOC_BYTES(&reply->message) == true &&
+               (!reply->has_info || RPC_VALIDATE_PROTOC_BYTES(&reply->info) == true))) {
+      *code = (sqc_result_t) reply->code;
+      *msg = strdup((char *) reply->message.data);
+      if (reply->has_info) {
+        *info = strdup((char *) reply->info.data);
+      } else {
+        *info = strdup("");
+      }
+
+      if (likely(*msg != NULL && *info != NULL)) {
+        ret = SQC_RESULT_OK;
+      } else {
+        free(*msg);
+        free(*info);
+        *msg = NULL;
+        *info = NULL;
+        ret = SQC_RESULT_NO_MEMORY;
+      }
+
+    } else {
+      ret = SQC_RESULT_INVALID_OBJECT;
+    }
+    backend_info_reply__free_unpacked(reply, NULL);
+
+  } else {
+    ret = SQC_RESULT_INVALID_ARGS;
+  }
+
+  return ret;
+}
+
+
 /*
  * Exported APIs
  */
@@ -1218,4 +1344,21 @@ sqc_result_t
 rpc_unpack_adm_set_user_group_status_reply(char *body, size_t len,
                                            sqc_result_t *code, char **msg) {
   return s_unpack_basic_reply(body, len, code, msg);
+}
+
+sqc_result_t
+rpc_pack_backend_info_request(sqc_rpc_sched_backend_info_kind_t kind, char **body, size_t *len) {
+  return s_pack_backend_info_request(kind, body, len);
+}
+
+sqc_result_t
+rpc_pack_backend_info_reply(sqc_result_t code, const char *msg, const char *info,
+                            char **body, size_t *len) {
+  return s_pack_backend_info_reply(code, msg, info, body, len);
+}
+
+sqc_result_t
+rpc_unpack_backend_info_reply(char *body, size_t len, sqc_result_t *code, char **msg,
+                              char **info) {
+  return s_unpack_backend_info_reply(body, len, code, msg, info);
 }

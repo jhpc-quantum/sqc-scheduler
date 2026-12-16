@@ -307,17 +307,22 @@ dbmgr_gi_create_group(const char *group_id,
   if (likely(gi_ptr != NULL && group_id != NULL && IS_VALID_STRING(group_id) == true)) {
     rc = s_dbmgr_group_info_record_create(group_id, exec_time_limit_msec, exec_time_total_msec, gi_ptr);
     if (rc == SQC_RESULT_OK) {
-      rc = s_dbmgr_group_info_record_add(*gi_ptr);
-      if (rc == SQC_RESULT_OK) {
-        rc = dbmgr_db_group_info_insert_record((*gi_ptr)->group_id,
-                                               (*gi_ptr)->exec_time_limit_msec, (*gi_ptr)->exec_time_total_msec,
-                                               (*gi_ptr)->created_time, (*gi_ptr)->update_time);
-        if (rc != SQC_RESULT_OK) {
-          sqc_msg_error("Failed to Insert Group record: %s\n", sqc_error_get_string(rc));
+      // Hold the record lock until INSERT so others cannot update it first
+      s_dbmgr_group_info_record_wlock(*gi_ptr);
+      {
+        rc = s_dbmgr_group_info_record_add(*gi_ptr);
+        if (rc == SQC_RESULT_OK) {
+          rc = dbmgr_db_group_info_insert_record((*gi_ptr)->group_id,
+                                                 (*gi_ptr)->exec_time_limit_msec, (*gi_ptr)->exec_time_total_msec,
+                                                 (*gi_ptr)->created_time, (*gi_ptr)->update_time);
+          if (rc != SQC_RESULT_OK) {
+            sqc_msg_error("Failed to Insert Group record: %s\n", sqc_error_get_string(rc));
+          }
+        } else {
+          sqc_msg_error("Failed to add Group record: %s\n", sqc_error_get_string(rc));
         }
-      } else {
-        sqc_msg_error("Failed to add Group record: %s\n", sqc_error_get_string(rc));
       }
+      s_dbmgr_group_info_record_unlock(*gi_ptr);
     } else {
       sqc_msg_error("Failed to create Group record: %s\n", sqc_error_get_string(rc));
     }
@@ -411,13 +416,13 @@ dbmgr_gi_set_exec_time_limit_msec(const dbmgr_group_info_t gi_ptr,
     {
       gi_ptr->exec_time_limit_msec = exec_time_limit_msec;
       gi_ptr->update_time = sqc_chrono_now();
+
+      // Update DB under the record lock to keep DB in sync with memory
+      (void)dbmgr_db_group_info_update_exec_time_limit_msec(gi_ptr->group_id,
+                                                            gi_ptr->exec_time_limit_msec,
+                                                            gi_ptr->update_time);
     }
     s_dbmgr_group_info_record_unlock(gi_ptr);
-
-    // Update DB
-    (void)dbmgr_db_group_info_update_exec_time_limit_msec(gi_ptr->group_id,
-                                                          gi_ptr->exec_time_limit_msec,
-                                                          gi_ptr->update_time);
 
     return SQC_RESULT_OK;
   } else {
@@ -472,13 +477,13 @@ dbmgr_gi_add_exec_time_total_msec(const dbmgr_group_info_t gi_ptr,
         gi_ptr->exec_time_total_msec = UINT64_MAX;
       }
       gi_ptr->update_time = sqc_chrono_now();
+
+      // Update DB under the record lock to keep DB in sync with memory
+      (void)dbmgr_db_group_info_update_exec_time_total_msec(gi_ptr->group_id,
+                                                            gi_ptr->exec_time_total_msec,
+                                                            gi_ptr->update_time);
     }
     s_dbmgr_group_info_record_unlock(gi_ptr);
-
-    // Update DB
-    (void)dbmgr_db_group_info_update_exec_time_total_msec(gi_ptr->group_id,
-                                                          gi_ptr->exec_time_total_msec,
-                                                          gi_ptr->update_time);
 
     return SQC_RESULT_OK;
   } else {
@@ -498,13 +503,13 @@ dbmgr_gi_subtract_exec_time_total_msec(const dbmgr_group_info_t gi_ptr,
         gi_ptr->exec_time_total_msec = 0;
       }
       gi_ptr->update_time = sqc_chrono_now();
+
+      // Update DB under the record lock to keep DB in sync with memory
+      (void)dbmgr_db_group_info_update_exec_time_total_msec(gi_ptr->group_id,
+                                                            gi_ptr->exec_time_total_msec,
+                                                            gi_ptr->update_time);
     }
     s_dbmgr_group_info_record_unlock(gi_ptr);
-
-    // Update DB
-    (void)dbmgr_db_group_info_update_exec_time_total_msec(gi_ptr->group_id,
-                                                          gi_ptr->exec_time_total_msec,
-                                                          gi_ptr->update_time);
 
     return SQC_RESULT_OK;
   } else {
