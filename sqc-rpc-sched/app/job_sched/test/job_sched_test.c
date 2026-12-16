@@ -7,6 +7,8 @@
 #include "dbmgr_db.c"
 #include "dbmgr_group_info.c"
 #include "dbmgr_job_info.c"
+#include "dbmgr_user_group_info.c"
+#include "dbmgr_weight_info.c"
 
 #include "job_sched.c"
 
@@ -22,6 +24,7 @@ static int s_stub_select_count;
 static uint8_t s_stub_min_priority;
 static int s_stub_start_count;
 #define S_STUB_PREEMPTED_MAX 4
+#define S_SUBMIT_GROUP_TOTAL_MSEC 5000
 static dbmgr_job_info_t s_stub_preempted[S_STUB_PREEMPTED_MAX];
 static int s_stub_preempted_count;
 static int s_stub_preempted_taken;
@@ -34,6 +37,25 @@ static uint8_t s_stub_has_queued_min_priority;
 static sqc_result_t s_stub_preempt_rc;
 static int s_stub_preempt_count;
 static uint8_t s_stub_preempt_below_priority;
+static sqc_result_t s_stub_submit_rc;
+static bool s_stub_submit_cancels_job;
+static int s_stub_submit_count;
+// Job state seen by the scheduling algorithm at submission
+static sqc_rpc_sched_job_status_t s_stub_submit_status;
+static uint64_t s_stub_submit_estimate_msec;
+static uint64_t s_stub_submit_group_total_msec;
+
+/* Group exec_time_total_msec of grp1 */
+static uint64_t
+s_submit_group_total_msec(void) {
+  dbmgr_group_info_t gi_ptr = NULL;
+  uint64_t total = 0;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_gi_group_find("grp1", &gi_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_gi_get_exec_time_total_msec(gi_ptr, &total));
+
+  return total;
+}
 
 /*
  * stubs
@@ -96,8 +118,17 @@ job_sched_scheduling_algo_finalize(void) {
 
 sqc_result_t
 job_sched_scheduling_algo_submit(const dbmgr_job_info_t ji_ptr) {
-  (void)ji_ptr;
-  return SQC_RESULT_OK;
+  s_stub_submit_count++;
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(ji_ptr, &s_stub_submit_status));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
+                    dbmgr_ji_get_exec_time_estimate_msec(ji_ptr, &s_stub_submit_estimate_msec));
+  s_stub_submit_group_total_msec = s_submit_group_total_msec();
+
+  if (s_stub_submit_cancels_job == true) {
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_cancelled(ji_ptr));
+  }
+
+  return s_stub_submit_rc;
 }
 
 sqc_result_t
@@ -152,6 +183,34 @@ s_assert_status_queued(dbmgr_job_info_t ji_ptr) {
   TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, status);
 }
 
+/* Submit a job to grp1 (priority 0 has no weight in the test DB); free the job ID after use */
+static sqc_result_t
+s_submit_job(char **job_id) {
+  sqc_result_t rc;
+  char *reply_msg = NULL;
+
+  rc = job_sched_submit_job("user1", "grp1", 1, S_QPROGRAM, SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
+                            SQC_RPC_SCHED_QC_TYPE_DUMMY, SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                            "remark", "", job_id, &reply_msg);
+  free(reply_msg);
+
+  return rc;
+}
+
+/* Assert the failed submission left the job record in the status and the group total unchanged */
+static void
+s_assert_submit_failed(const char *job_id, sqc_rpc_sched_job_status_t expected_status) {
+  dbmgr_job_info_t ji_ptr = NULL;
+  sqc_rpc_sched_job_status_t status = SQC_RPC_SCHED_JOB_STATUS_UNKNOWN;
+
+  TEST_ASSERT_EQUAL(1, s_stub_submit_count);
+  TEST_ASSERT_NOT_NULL(job_id);
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_job_find(job_id, &ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(ji_ptr, &status));
+  TEST_ASSERT_EQUAL(expected_status, status);
+  TEST_ASSERT_EQUAL_UINT64(S_SUBMIT_GROUP_TOTAL_MSEC, s_submit_group_total_msec());
+}
+
 void setUp(void) {
   dbmgr_group_info_t gi_ptr = NULL;
 
@@ -173,6 +232,12 @@ void setUp(void) {
   s_stub_preempt_rc = SQC_RESULT_OK;
   s_stub_preempt_count = 0;
   s_stub_preempt_below_priority = UINT8_MAX;
+  s_stub_submit_rc = SQC_RESULT_OK;
+  s_stub_submit_cancels_job = false;
+  s_stub_submit_count = 0;
+  s_stub_submit_status = SQC_RPC_SCHED_JOB_STATUS_UNKNOWN;
+  s_stub_submit_estimate_msec = 0;
+  s_stub_submit_group_total_msec = 0;
 
   remove_db_files("setUp - job_sched");
   create_db_files("setUp - job_sched");
@@ -181,9 +246,20 @@ void setUp(void) {
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_group_info_initialize());
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_job_info_initialize());
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_gi_create_group("grp0", 0, 0, &gi_ptr));
+
+  // For job_sched_submit_job()
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_weight_info_initialize());
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_user_group_info_initialize());
+  gi_ptr = NULL;
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
+                    dbmgr_gi_create_group("grp1", UINT32_MAX, S_SUBMIT_GROUP_TOTAL_MSEC, &gi_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ugi_add_user_to_group("user1", "grp1"));
+  sqc_rpc_sched_conf_set_qc_type(SQC_RPC_SCHED_QC_TYPE_DUMMY);
 }
 
 void tearDown(void) {
+  s_dbmgr_user_group_info_finalize();
+  s_dbmgr_weight_info_finalize();
   s_dbmgr_job_info_finalize();
   s_dbmgr_group_info_finalize();
   s_dbmgr_db_finalize();
@@ -314,4 +390,45 @@ void test_negative_job_sched_dispatch_start_failed(void) {
 
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(s_stub_next_job, &status));
   TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, status);
+}
+
+/* The job is QUEUED and its estimated time is charged before it is enqueued */
+void test_job_sched_submit_job_is_ready_before_enqueue(void) {
+  char *job_id = NULL;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_submit_job(&job_id));
+  TEST_ASSERT_NOT_NULL(job_id);
+  free(job_id);
+
+  TEST_ASSERT_EQUAL(1, s_stub_submit_count);
+  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, s_stub_submit_status);
+  TEST_ASSERT_TRUE(s_stub_submit_estimate_msec > 0);
+  TEST_ASSERT_EQUAL_UINT64(S_SUBMIT_GROUP_TOTAL_MSEC + s_stub_submit_estimate_msec,
+                           s_stub_submit_group_total_msec);
+
+  // Not charged twice
+  TEST_ASSERT_EQUAL_UINT64(s_stub_submit_group_total_msec, s_submit_group_total_msec());
+}
+
+/* An enqueue failure is returned; the job becomes ERROR and the estimated time is returned */
+void test_negative_job_sched_submit_job_enqueue_failed(void) {
+  char *job_id = NULL;
+
+  s_stub_submit_rc = SQC_RESULT_TIMEDOUT;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_TIMEDOUT, s_submit_job(&job_id));
+  s_assert_submit_failed(job_id, SQC_RPC_SCHED_JOB_STATUS_ERROR);
+  free(job_id);
+}
+
+/* An enqueue failure of a job cancelled meanwhile is still returned; the job stays CANCELLED */
+void test_negative_job_sched_submit_job_cancelled_and_enqueue_failed(void) {
+  char *job_id = NULL;
+
+  s_stub_submit_rc = SQC_RESULT_TIMEDOUT;
+  s_stub_submit_cancels_job = true;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_TIMEDOUT, s_submit_job(&job_id));
+  s_assert_submit_failed(job_id, SQC_RPC_SCHED_JOB_STATUS_CANCELLED);
+  free(job_id);
 }

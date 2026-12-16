@@ -38,6 +38,7 @@ struct FakeState {
     std::map<std::string, int> missingCount;    // GetIfExists misses before the object appears
     std::set<std::string> failing;              // call names that fail
     std::string runJobId = kJobId;
+    bool jobExists = false;                     // JobExists reply
     std::string job = R"({"id":")" + kJobId + R"(","status":"Completed"})";
     std::string submittedJob;
     std::string backendInfo = R"({ "backend_name" : "test" })";
@@ -73,6 +74,12 @@ public:
             return *e;
         }
         return state_.job;
+    }
+    Result<bool> JobExists(const std::string& jobId) override {
+        if (auto e = state_.Record("job_exists " + jobId)) {
+            return *e;
+        }
+        return state_.jobExists;
     }
     Result<Unit> CancelJob(const std::string& jobId) override {
         if (auto e = state_.Record("cancel_job " + jobId)) {
@@ -349,8 +356,31 @@ TEST_F(IbmDaccBackendOfflineTest, SubmitRunJobFailureDeletesInput) {
     ASSERT_FALSE(id.ok());
     EXPECT_EQ(id.error().code, ErrorCode::kTransport);
     EXPECT_EQ(id.error().stage, "submit");
-    EXPECT_EQ(state_.calls.back(), "delete " + Key(ObjectKind::kInput));
+    EXPECT_TRUE(id.error().qcJobId.empty());
+    const std::vector<std::string> tail(state_.calls.end() - 3, state_.calls.end());
+    EXPECT_EQ(tail, (std::vector<std::string>{
+        "run_job", "job_exists " + kJobId, "delete " + Key(ObjectKind::kInput)}));
     EXPECT_TRUE(state_.objects.empty());
+}
+
+TEST_F(IbmDaccBackendOfflineTest, SubmitLostResponseOfAcceptedJobSucceeds) {
+    state_.failing.insert("run_job");
+    state_.jobExists = true;
+    auto id = Make()->Submit(ctx_, QasmInput());
+    ASSERT_TRUE(id.ok()) << rexapis::ToString(id.error());
+    EXPECT_EQ(*id, kJobId);
+    EXPECT_EQ(state_.calls.back(), "job_exists " + kJobId);
+    EXPECT_EQ(state_.objects.count(Key(ObjectKind::kInput)), 1u);
+}
+
+TEST_F(IbmDaccBackendOfflineTest, test_negative_SubmitJobCheckFailsKeepsInput) {
+    state_.failing = {"run_job", "job_exists " + kJobId};
+    auto id = Make()->Submit(ctx_, QasmInput());
+    ASSERT_FALSE(id.ok());
+    EXPECT_EQ(rexapis::ToString(id.error()), "[submit] run_job failed");
+    EXPECT_EQ(id.error().qcJobId, kJobId);
+    EXPECT_EQ(state_.calls.back(), "job_exists " + kJobId);
+    EXPECT_EQ(state_.objects.count(Key(ObjectKind::kInput)), 1u);
 }
 
 TEST_F(IbmDaccBackendOfflineTest, SubmitPresignFailureDeletesInput) {

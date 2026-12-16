@@ -17,7 +17,6 @@ clean_grpc_job_broker
 clean_sqc_rpc_sched
 
 for prefix in \
-    "${CPPRESTSDK_INSTALL_PREFIX}" \
     "${GRPC_INSTALL_PREFIX}" \
     "${PROTOBUF_INSTALL_PREFIX}" \
     "${PROTOBUF_C_INSTALL_PREFIX}" \

@@ -2,10 +2,15 @@
 
 ## Introduction
 
+## Architecture
+
+* [Architecture](docs/ARCHITECTURE.md)
+
 ## Build
 
 * [Build SQC Scheduler](docs/BUILD.md)
 * [Build SQC Scheduler(Fugaku)](docs/BUILD_FUGAKU.md)
+* [Build SQC Scheduler Manually](docs/BUILD_MANUAL.md)
 
 ## Install
 

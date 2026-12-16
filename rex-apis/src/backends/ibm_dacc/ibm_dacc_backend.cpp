@@ -239,7 +239,7 @@ Result<std::string> IbmDaccBackend::Submit(const OperationContext& ctx, const Su
     }
 
     // Deletes the uploaded input when no job was run
-    auto fail = [&](Error error) -> Error {
+    auto failAndDeleteInput = [&](Error error) -> Error {
         auto deleted = (*storage)->Delete(inputKey);
         if (!deleted) {
             REXAPIS_LOG_WARNING("Failed to delete S3 object " + inputKey + ": " + ToString(deleted.error()));
@@ -252,25 +252,40 @@ Result<std::string> IbmDaccBackend::Submit(const OperationContext& ctx, const Su
 
     auto inputUrl = (*storage)->PresignGet(inputKey);
     if (!inputUrl) {
-        return fail(std::move(inputUrl).error());
+        return failAndDeleteInput(std::move(inputUrl).error());
     }
     request.inputUrl = std::move(*inputUrl);
 
     auto resultsUrl = (*storage)->PresignPut(ObjectKey(ObjectKind::kResults, *id));
     if (!resultsUrl) {
-        return fail(std::move(resultsUrl).error());
+        return failAndDeleteInput(std::move(resultsUrl).error());
     }
     request.resultsUrl = std::move(*resultsUrl);
 
     auto logsUrl = (*storage)->PresignPut(ObjectKey(ObjectKind::kLogs, *id));
     if (!logsUrl) {
-        return fail(std::move(logsUrl).error());
+        return failAndDeleteInput(std::move(logsUrl).error());
     }
     request.logsUrl = std::move(*logsUrl);
 
     auto submitted = (*system)->RunJob(BuildJobRequest(request));
     if (!submitted) {
-        return fail(std::move(submitted).error());
+        // The job may have been accepted even if the response was lost
+        auto exists = (*system)->JobExists(*id);
+        if (!exists) {
+            REXAPIS_LOG_WARNING("Failed to check IBM DACC job " + *id + ": " + ToString(exists.error()));
+            // The job may still read its input, so it is kept
+            return Staged(std::move(submitted).error(), kSubmitStage, *id);
+        }
+
+        if (!*exists) {
+            return failAndDeleteInput(std::move(submitted).error());
+        }
+
+        REXAPIS_LOG_WARNING("IBM DACC job " + *id + " was accepted despite an error: " +
+                            ToString(submitted.error()));
+
+        return std::move(*id);
     }
 
     if (*submitted != *id) {

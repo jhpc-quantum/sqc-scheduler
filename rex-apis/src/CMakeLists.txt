@@ -9,7 +9,6 @@ set(SRC_SOURCE_FILES
 add_library(rexapis SHARED ${SRC_SOURCE_FILES})
 
 target_include_directories(rexapis PRIVATE
-                           ${CMAKE_SOURCE_DIR}/vcpkg/installed/${VCPKG_TARGET_TRIPLET}/include
                            ${PROJECT_INCLUDE_DIR}
 )
 
@@ -51,8 +50,6 @@ target_link_libraries(rexapis_adapters
                       PUBLIC
                         rexapis_core
                       PRIVATE
-                        OpenSSL::SSL
-                        OpenSSL::Crypto
                         CURL::libcurl
                         nlohmann_json::nlohmann_json
                         libzippp::libzippp

@@ -145,12 +145,14 @@ Use `--auth=munge`, `--auth=jwt`, or `--auth=mutual-tls` based on your selected 
 
 Submit Job:
 ```
-$ ${SQC_HOME}/bin/sqc_rpc_client submit --auth=<AUTH_METHOD> --remark='remark text' slurm-rest 2 /tmp/sample.qasm qasm 1000
+$ ${SQC_HOME}/bin/sqc_rpc_client submit --auth=<AUTH_METHOD> --remark='remark text' dummy 2 /tmp/sample.qasm qasm 1000
 ```
 
-where `slurm-rest` is type of QC, `/tmp/sample.qasm` is a path to a program file,
+where `dummy` is type of QC, `/tmp/sample.qasm` is a path to a program file,
 `qasm` is format type of the program file, `2` is priority of the job and `1000` is
 the number of shots, respectively.
+The QC type must be the same as the one given to `sqc_rpc_sched`.
+`slurm-rest` accepts only the `json` format.
 
 If you are using a user token for QC authentication, set environment variable.
 ```
@@ -305,7 +307,7 @@ Unlike simple TCP RPC, we use `grpc_client` here.
 
 Submit Job:
 ```
-$ ${SQC_HOME}/grpc-job-broker/bin/grpc_client submit --remark='remark text' slurm-rest 2 /tmp/sample.qasm qasm 1000
+$ ${SQC_HOME}/grpc-job-broker/bin/grpc_client submit --remark='remark text' dummy 2 /tmp/sample.qasm qasm 1000
 ```
 
 If you are using a user token for QC authentication, set environment variable.

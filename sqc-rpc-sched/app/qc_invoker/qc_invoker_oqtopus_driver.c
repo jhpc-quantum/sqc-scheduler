@@ -7,7 +7,7 @@
 #include "qc_invoker_rexapis.h"
 
 #define OQTOPUS_REST_BASE_URL "oqtopus-dummy-url"
-#define OQTOPUS_REST_TOKEN ""
+#define OQTOPUS_REST_TOKEN "oqtopus-dummy-token"
 #define OQTOPUS_REST_POLLING_INTERVAL 1000 // msec
 #define OQTOPUS_REST_MAX_POLLING_COUNT 60
 #define OQTOPUS_REST_MAX_PARALLEL_JOBS 1
