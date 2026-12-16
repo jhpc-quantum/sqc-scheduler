@@ -345,14 +345,11 @@ s_fair_share_sched_finalize(void) {
 
 
 /*
- * Enqueue a job into its group's queue.
- * transition_to_queued controls whether the job's DB status is transitioned
- * to QUEUED after a successful enqueue:
- * - true: new submission, currently CREATED -> QUEUED.
- * - false: restore-time re-enqueue, already QUEUED in DB.
+ * Enqueue a job (already QUEUED in DB) into its group's queue.
+ * A worker may take the job at once, so do not touch it after the put.
  */
 static inline sqc_result_t
-s_fair_share_sched_enqueue(const dbmgr_job_info_t ji_ptr, bool transition_to_queued) {
+s_fair_share_sched_enqueue(const dbmgr_job_info_t ji_ptr) {
   sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
   char *job_id = NULL;
   char *group_id = NULL;
@@ -420,20 +417,6 @@ s_fair_share_sched_enqueue(const dbmgr_job_info_t ji_ptr, bool transition_to_que
   }
 
   sqc_msg_info("Job enqueued: job_id=%s\n", job_id);
-
-  if (transition_to_queued == true) {
-    rc = dbmgr_set_job_status_queued(ji_ptr);
-    if (rc != SQC_RESULT_OK) {
-      sqc_msg_error("Failed to transition status to queued: job_id=%s, err_msg=%s\n",
-                    job_id, sqc_error_get_string(rc));
-
-      if (dbmgr_set_job_status_error(ji_ptr) != SQC_RESULT_OK) {
-        sqc_msg_error("Failed to transition status to error: job_id=%s\n", job_id);
-      }
-    }
-
-    rc = SQC_RESULT_OK;
-  }
 
 error:
   free(job_id);
@@ -765,7 +748,7 @@ s_fair_share_sched_restore_jobs(void) {
                           sqc_error_get_string(rc));
           }
 
-          if (s_fair_share_sched_enqueue(ji_ptr_arr[i], false) != SQC_RESULT_OK) {
+          if (s_fair_share_sched_enqueue(ji_ptr_arr[i]) != SQC_RESULT_OK) {
             break;
           }
           queued_restored++;
@@ -792,7 +775,7 @@ s_fair_share_sched_restore_jobs(void) {
 
 static sqc_result_t
 s_fair_share_sched_submit(const dbmgr_job_info_t ji_ptr) {
-  return s_fair_share_sched_enqueue(ji_ptr, true);
+  return s_fair_share_sched_enqueue(ji_ptr);
 }
 
 

@@ -7,6 +7,7 @@
 #   * protobuf v22.5
 #   * protobuf-c v1.5.0
 #   * jwt-cpp
+#   * MUNGE 0.5.16 (only when BUILD_MUNGE=ON)
 #
 # Note:
 #   sqc-rpc-sched also requires the rex-apis and grpc-job-broker installations.
@@ -14,6 +15,10 @@
 #
 # Usage:
 #   ./build-sqc-rpc-sched-deps.sh
+#
+# Environment variables:
+#   BUILD_MUNGE            ON to build MUNGE from source (default: OFF).
+#                          Set it on Fugaku; elsewhere install the OS package.
 #
 
 # Load common path definitions and helper functions.
@@ -130,7 +135,11 @@ build_munge() {
 # ---------------------------------------------------------------------------
 build_protobuf
 build_protobuf_c
-build_munge
+case "${BUILD_MUNGE}" in
+    ON) build_munge ;;
+    OFF) ;;
+    *) die "BUILD_MUNGE must be ON or OFF: ${BUILD_MUNGE}" ;;
+esac
 install_jwt_cpp
 
 log_info "all sqc-rpc-sched dependencies were built and installed successfully"

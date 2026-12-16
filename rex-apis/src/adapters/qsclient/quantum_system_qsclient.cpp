@@ -25,6 +25,8 @@ namespace qs_s3 = ::quantum_system_api::utils::storages;
 
 /// @brief   Text in S3 errors meaning that the key does not exist.
 constexpr const char* kNoSuchKey = "NoSuchKey";
+/// @brief   Beginning of Quantum System errors meaning that the job does not exist.
+constexpr const char* kJobNotFound = "job not found";
 
 ///
 /// @brief   Deleter of Rust-owned objects.
@@ -98,6 +100,21 @@ public:
     Result<std::string> GetJob(const std::string& jobId) override {
         return Guard("get_job " + jobId, [&]() -> Result<std::string> {
             return std::string(client_->get_job(jobId));
+        });
+    }
+
+    Result<bool> JobExists(const std::string& jobId) override {
+        return Guard("get_job " + jobId, [&]() -> Result<bool> {
+            try {
+                (void)client_->get_job(jobId);
+                return true;
+            } catch (const rust::Error& e) {
+                // The library reports a missing job only through the message
+                if (std::string(e.what()).rfind(kJobNotFound, 0) == 0) {
+                    return false;
+                }
+                throw;
+            }
         });
     }
 

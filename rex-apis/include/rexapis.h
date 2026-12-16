@@ -225,6 +225,8 @@ void rexapis_error_destroy(rexapis_error_t *err);
 /// @retval REXAPIS_RESULT_ANY_FAILURES    Failed, any other reason.
 ///
 /// @details If OQTOPUS fails after registering the job, (*err)->qc_job_id is set so that the job can be cleaned up.
+/// It is also set if IBM DACC fails and whether the job was accepted is unknown.
+/// Succeeds if the QC is found to have accepted the job although its response was lost (OQTOPUS and IBM DACC).
 ///
 int rexapis_submit_job(rexapis_client_t *cli, const char *token, const rexapis_submit_request_t *req,
                        char **qc_job_id, rexapis_error_t **err);

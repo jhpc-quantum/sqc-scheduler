@@ -6,7 +6,7 @@
 
 #define SLURM_REST_SYSTEM "dummy"
 #define SLURM_REST_BASE_URL "slurm-dummy-url"
-#define SLURM_REST_TOKEN ""
+#define SLURM_REST_TOKEN "slurm-dummy-token"
 #define SLURM_REST_POLLING_INTERVAL 5000 // msec
 #define SLURM_REST_MAX_POLLING_COUNT 60
 #define SLURM_REST_MAX_PARALLEL_JOBS 1

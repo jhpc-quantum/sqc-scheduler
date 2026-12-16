@@ -97,6 +97,15 @@ public:
     virtual Result<std::string> GetJob(const std::string& jobId) = 0;
 
     ///
+    /// @brief   Check whether a job exists.
+    ///
+    /// @param[in]     jobId      A job ID.
+    ///
+    /// @return  True if the job exists, false if it is not found, or an error if unknown.
+    ///
+    virtual Result<bool> JobExists(const std::string& jobId) = 0;
+
+    ///
     /// @brief   Cancel a job without deleting it.
     ///
     /// @param[in]     jobId      A job ID.

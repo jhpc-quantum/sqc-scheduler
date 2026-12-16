@@ -44,7 +44,9 @@ public:
     /// @return  A job ID, or an error.
     ///
     /// @details Uploads the input, then runs a job with presigned URLs.
-    /// The input is deleted when the job could not be run.
+    /// If running the job fails, the job is looked up because only the response may have been lost:
+    /// its ID is returned if it exists, and the input is deleted if not. If the lookup also fails,
+    /// the input is kept and Error::qcJobId holds the job ID.
     ///
     Result<std::string> Submit(const OperationContext& ctx, const SubmitInput& input) override;
 

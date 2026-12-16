@@ -51,24 +51,24 @@ for i in / ${_l}; do
 done
 
 rm -f .ut-targets.mk
-echo "TARGETS	=	${_e}" > .ut-targets.mk
-echo ""  >> .ut-targets.mk
-echo "all::\t\$(TARGETS)" >> .ut-targets.mk
+printf 'TARGETS	=	%s\n' "${_e}" > .ut-targets.mk
+printf '\n'  >> .ut-targets.mk
+printf 'all::\t$(TARGETS)\n' >> .ut-targets.mk
 
 rm -f .ut-srcs.mk
-echo "SRCS	=	${_s}" > .ut-srcs.mk
+printf 'SRCS	=	%s\n' "${_s}" > .ut-srcs.mk
 
 rm -f .ut-entries.mk
 > .ut-entries.mk
 for i in ${_e}; do
     _s=`echo "${i}" | sed -e 's:_runner$::'`
-    echo "${i}.c:\t${_s}.c" >> .ut-entries.mk
-    echo "\t@abs_top_builddir@/mk/genutrunner.sh \$< \$@" >> .ut-entries.mk
-    echo "" >> .ut-entries.mk
-    echo "${i}:\t${i}.lo" >> .ut-entries.mk
-    echo "\t\$(RM) -f \$@ .libs/lt-\$@ .libs/\$@" >> .ut-entries.mk
-    echo "\t\$(LTLINK_CC) -o \$@ \$< \$(DEP_LIBS) \$(LDFLAGS)"  >> .ut-entries.mk
-    echo ""  >> .ut-entries.mk
+    printf '%s.c:\t%s.c\n' "${i}" "${_s}" >> .ut-entries.mk
+    printf '\t%s/mk/genutrunner.sh $< $@\n' "@abs_top_builddir@" >> .ut-entries.mk
+    printf '\n' >> .ut-entries.mk
+    printf '%s:\t%s.lo\n' "${i}" "${i}" >> .ut-entries.mk
+    printf '\t$(RM) -f $@ .libs/lt-$@ .libs/$@\n' >> .ut-entries.mk
+    printf '\t$(LTLINK_CC) -o $@ $< $(DEP_LIBS) $(LDFLAGS)\n'  >> .ut-entries.mk
+    printf '\n'  >> .ut-entries.mk
     echo "generating $i build target done." 1>&2
 done
 

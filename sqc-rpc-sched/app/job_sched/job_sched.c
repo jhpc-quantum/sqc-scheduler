@@ -415,7 +415,7 @@ job_sched_submit_job(const char *user_id, const char *group_id, uint8_t priority
   dbmgr_group_info_t gi_ptr = NULL;
   dbmgr_user_group_info_t ugi_ptr = NULL;
   dbmgr_job_info_t ji_ptr = NULL;
-  bool skip_job_deletion = false;
+  bool estimate_added = false;
 
   if (IS_VALID_STRING(user_id) == false) {
     rc = SQC_RESULT_INVALID_ARGS;
@@ -532,12 +532,10 @@ job_sched_submit_job(const char *user_id, const char *group_id, uint8_t priority
                                            "Failed to submit the job(failed to get a job ID): user_id=%s, group_id=%s",
                                            user_id, group_id);
 
-    // job_id is NULL, so the job cannot be deleted; mark it as error instead.
+    // Keep the job record as error
     if (dbmgr_set_job_status_error(ji_ptr) != SQC_RESULT_OK) {
       sqc_msg_error("Failed to transition status to error: user_id=%s, group_id=%s\n",
                     user_id, group_id);
-    } else {
-      skip_job_deletion = true;
     }
 
     goto error;
@@ -545,51 +543,51 @@ job_sched_submit_job(const char *user_id, const char *group_id, uint8_t priority
 
   sqc_msg_info("Created the job: user_id=%s, group_id=%s, job_id=%s\n", user_id, group_id, *job_id);
 
-  rc = job_sched_scheduling_algo_submit(ji_ptr);
+  // Run the job even if the estimated time cannot be set
+  rc = dbmgr_ji_set_exec_time_estimate_msec(ji_ptr, exec_time_estimate_msec);
+  if (rc != SQC_RESULT_OK) {
+    sqc_msg_warning("Failed to update job_info exec_time_estimate_msec: "
+                    "user_id=%s, group_id=%s, job_id=%s, msg=%s\n",
+                    user_id, group_id, *job_id, sqc_error_get_string(rc));
+  }
+
+  rc = dbmgr_gi_add_exec_time_total_msec(gi_ptr, exec_time_estimate_msec);
+  if (rc == SQC_RESULT_OK) {
+    estimate_added = true;
+  } else {
+    sqc_msg_warning("Failed to update group_info exec_time_total_msec: "
+                    "user_id=%s, group_id=%s, job_id=%s, msg=%s\n",
+                    user_id, group_id, *job_id, sqc_error_get_string(rc));
+  }
+
+  // Must be QUEUED before the enqueue; a worker does not run a job in other status
+  rc = dbmgr_set_job_status_queued(ji_ptr);
+  if (rc == SQC_RESULT_OK) {
+    // Once enqueued, the job belongs to the workers; do not touch it after this
+    rc = job_sched_scheduling_algo_submit(ji_ptr);
+  }
   if (rc == SQC_RESULT_OK) {
     sqc_msg_info("Enqueued the job: job_id=%s\n", *job_id);
-
-    // Run the job even if the estimated time cannot be set
-    rc = dbmgr_ji_set_exec_time_estimate_msec(ji_ptr, exec_time_estimate_msec);
-    if (rc != SQC_RESULT_OK) {
-      sqc_msg_warning("Failed to update job_info exec_time_estimate_msec: "
-                      "user_id=%s, group_id=%s, job_id=%s, msg=%s\n",
-                      user_id, group_id, *job_id, sqc_error_get_string(rc));
-    }
-
-    rc = dbmgr_gi_add_exec_time_total_msec(gi_ptr, exec_time_estimate_msec);
-    if (rc != SQC_RESULT_OK) {
-      sqc_msg_warning("Failed to update group_info exec_time_total_msec: "
-                      "user_id=%s, group_id=%s, job_id=%s, msg=%s\n",
-                      user_id, group_id, *job_id, sqc_error_get_string(rc));
-    }
-
     return SQC_RESULT_OK;
-  } else {
-    sqc_rpc_sched_util_create_message_text(reply_msg,
-                                           "Failed to enqueue the job to scheduler: job_id=%s, msg=%s",
-                                           *job_id, sqc_error_get_string(rc));
+  }
 
-    if (dbmgr_set_job_status_error(ji_ptr) != SQC_RESULT_OK) {
-      sqc_msg_error("Failed to transition status to error: job_id=%s\n", *job_id);
-    } else {
-      // Keep the job record so callers can still observe the ERROR status.
-      skip_job_deletion = true;
-    }
+  sqc_rpc_sched_util_create_message_text(reply_msg,
+                                         "Failed to enqueue the job to scheduler: job_id=%s, msg=%s",
+                                         *job_id, sqc_error_get_string(rc));
 
-    goto error;
+  // No worker has the job, so return the estimated time here
+  if (estimate_added == true &&
+      dbmgr_gi_subtract_exec_time_total_msec(gi_ptr, exec_time_estimate_msec) != SQC_RESULT_OK) {
+    sqc_msg_warning("Failed to return the estimated time to the group: group_id=%s, job_id=%s\n",
+                    group_id, *job_id);
+  }
+
+  // Keep the job record so callers can still observe the status; a cancelled job stays cancelled
+  if (dbmgr_set_job_status_error(ji_ptr) != SQC_RESULT_OK) {
+    sqc_msg_warning("Failed to transition status to error: job_id=%s\n", *job_id);
   }
 
 error:
-  if (ji_ptr != NULL && skip_job_deletion == false) {
-    if (*job_id != NULL &&
-        (rc = dbmgr_ji_delete_job(*job_id)) != SQC_RESULT_OK) {
-      sqc_msg_warning("Failed to delete the job_info for the job that failed to submit: "
-                      "user_id=%s, group_id=%s, msg=%s\n",
-                      user_id, group_id, sqc_error_get_string(rc));
-    }
-  }
-
   if (*reply_msg != NULL) {
     sqc_msg_error("%s\n", *reply_msg);
   } else {
