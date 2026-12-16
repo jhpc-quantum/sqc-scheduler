@@ -792,7 +792,6 @@ AC_CONFIG_FILES(
 	app/srv_session/Makefile
 	app/srv_session/test/Makefile
 	app/sqc_rpc_client/Makefile
-	app/sqc_rpc_perf_client/Makefile
 	tools/Makefile
 )
 

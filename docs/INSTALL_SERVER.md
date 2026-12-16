@@ -21,6 +21,12 @@ $ export SQC_HOME=${SQC_HOME:-${HOME}/.local}
 
 ## DB Setting
 
+The DB scripts use `EXTERNAL_ROOT` (default: `${HOME}/.local`), not `SQC_HOME`.
+If you changed `SQC_HOME`, set `EXTERNAL_ROOT` to the same directory.
+```
+$ export EXTERNAL_ROOT=${SQC_HOME}
+```
+
 1.Create DB files and tables
 
 By default, WAL (Write-Ahead Logging) journal mode is enabled. To skip WAL mode, use the `--no-wal` option.
@@ -81,6 +87,7 @@ $ openssl x509 -text -in client.crt | grep 'Subject:'
 Add the user name to the scheduler DB using `db-util.sh`.
 ```
 $ ./scripts/db-util.sh user add "C = JP, ST = Tokyo, O = Example, CN = Alice" general enable
+$ ./scripts/db-util.sh user_group add "C = JP, ST = Tokyo, O = Example, CN = Alice" default enable
 ```
 
 ## Authentication-specific Settings

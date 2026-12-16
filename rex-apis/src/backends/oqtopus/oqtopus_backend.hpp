@@ -40,6 +40,8 @@ public:
     ///
     /// @details Splits qprogram, registers a job, uploads the zipped program and submits it.
     /// On upload/submit failure, Error::qcJobId holds the registered job ID.
+    /// If submitting fails by a transport error or HTTP 5xx, the status is checked because only the
+    /// response may have been lost; the job ID is returned if the job was accepted.
     ///
     Result<std::string> Submit(const OperationContext& ctx, const SubmitInput& input) override;
 

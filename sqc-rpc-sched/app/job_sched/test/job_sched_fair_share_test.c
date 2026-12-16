@@ -87,7 +87,8 @@ s_create_shared_jobs(dbmgr_job_info_t jobs_out[S_SHARED_JOB_COUNT]) {
 static void
 s_enqueue_shared_jobs(dbmgr_job_info_t jobs[S_SHARED_JOB_COUNT]) {
   for (size_t i = 0; i < S_SHARED_JOB_COUNT; i++) {
-    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(jobs[i], true));
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(jobs[i]));
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(jobs[i]));
   }
 }
 
@@ -194,7 +195,7 @@ void test_fair_share_sched_finalize_releases_pq_ctx(void) {
 }
 
 /*
- * enqueue() all 11 shared jobs: each ends up QUEUED in DB and on its
+ * enqueue() all 11 shared jobs: each stays QUEUED in DB and is put on its
  * (priority, group) queue
  */
 void test_fair_share_sched_enqueue_puts_job_on_group_queue(void) {
@@ -352,9 +353,9 @@ void test_fair_share_sched_requeue_selected_first_in_creation_order(void) {
 
   // a job submitted after the preempted ones
   job_new = s_create_queued_job("grp0", 3, 300);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(job_new, false));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(job_new));
   job_high = s_create_queued_job("grp1", 5, 400);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(job_high, false));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(job_high));
 
   // preempted jobs come back in any order
   job_old_b = s_create_queued_job("grp2", 3, 200);
@@ -407,7 +408,7 @@ void test_fair_share_sched_has_queued(void) {
   TEST_ASSERT_FALSE(s_fair_share_sched_has_queued(0));
 
   job_mid = s_create_queued_job("grp4", 5, 100);
-  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(job_mid, false));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_enqueue(job_mid));
 
   TEST_ASSERT_FALSE(s_fair_share_sched_has_queued(SQC_RPC_SCHED_HIGH_PRIORITY_MIN));
   TEST_ASSERT_TRUE(s_fair_share_sched_has_queued(5));
@@ -616,12 +617,12 @@ void test_fair_share_sched_restore_jobs_cancels_queued_jobs_needing_user_token(v
 
 /* NULL job -> SQC_RESULT_INVALID_ARGS (no initialize() needed) */
 void test_negative_fair_share_sched_enqueue_rejects_null_job(void) {
-  TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_ARGS, s_fair_share_sched_enqueue(NULL, true));
+  TEST_ASSERT_EQUAL(SQC_RESULT_INVALID_ARGS, s_fair_share_sched_enqueue(NULL));
 }
 
 /*
  * job with an unregistered group_id -> SQC_RESULT_ANY_RUNTIME_ERROR
- * DB status stays CREATED
+ * DB status stays QUEUED; the caller handles the failure
  */
 void test_negative_fair_share_sched_enqueue_rejects_unknown_group(void) {
   dbmgr_job_info_t ji_ptr = NULL;
@@ -637,15 +638,16 @@ void test_negative_fair_share_sched_enqueue_rejects_unknown_group(void) {
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &ji_ptr));
 
-  TEST_ASSERT_EQUAL(SQC_RESULT_ANY_RUNTIME_ERROR, s_fair_share_sched_enqueue(ji_ptr, true));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_ANY_RUNTIME_ERROR, s_fair_share_sched_enqueue(ji_ptr));
 
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(ji_ptr, &status));
-  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_CREATED, status);
+  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, status);
 }
 
 /*
  * queue filled to SQC_RPC_SCHED_PQ_LEN -> enqueue returns SQC_RESULT_TIMEDOUT
- * DB status stays CREATED
+ * DB status stays QUEUED; the caller handles the failure
  */
 void test_negative_fair_share_sched_enqueue_returns_timedout_when_queue_full(void) {
   dbmgr_group_info_t gi_ptr = NULL;
@@ -673,10 +675,11 @@ void test_negative_fair_share_sched_enqueue_returns_timedout_when_queue_full(voi
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &ji_ptr));
 
-  TEST_ASSERT_EQUAL(SQC_RESULT_TIMEDOUT, s_fair_share_sched_enqueue(ji_ptr, true));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RESULT_TIMEDOUT, s_fair_share_sched_enqueue(ji_ptr));
 
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(ji_ptr, &status));
-  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_CREATED, status);
+  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_QUEUED, status);
 }
 
 /* select_next(): error paths */

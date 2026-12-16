@@ -1,5 +1,7 @@
 # Build SQC Scheduler(Fugaku)
 
+See [Build SQC Scheduler Manually](BUILD_MANUAL.md) for the steps the build scripts run.
+
 ## Build in Fugaku
 
 ### Load the packages needed for the build
@@ -77,40 +79,6 @@ $ vi sqc-rpc-sched/app/sqc_rpc_client/Makefile.in
  DEP_LIBS       +=      $(DEP_APP_SQC_RPC_COMMON_LIB)
 ```
 
-```
-$ vi sqc-rpc-sched/app/sqc_rpc_perf_client/Makefile.in
-```
-```
---- a/sqc-rpc-sched/app/sqc_rpc_perf_client/Makefile.in
-+++ b/sqc-rpc-sched/app/sqc_rpc_perf_client/Makefile.in
-@@ -15,6 +15,9 @@ SRCS          =       common.c submit.c main.c
- include $(MKRULES_BUILDDIR)/vars.mk
- 
- CPPFLAGS       +=      -I$(APP_INC_BUILDDIR) -I$(APP_INC_SRCDIR)
-+
-+LDFLAGS                +=      -lssl -lcrypto
-+
- DEP_LIBS       +=      $(DEP_SQC_UTIL_LIB)
- DEP_LIBS       +=      $(DEP_APP_RPC_LIB)
- DEP_LIBS       +=      $(DEP_APP_SQC_RPC_COMMON_LIB)
-```
-
-```
-$ vi scripts/build-sqc-rpc-sched.sh
-```
-```
---- a/scripts/build-sqc-rpc-sched.sh
-+++ b/scripts/build-sqc-rpc-sched.sh
-@@ -39,6 +39,7 @@ cd "${SQC_RPC_SCHED_SRC_DIR}"
-             --with-jwt-cpp="${JWT_CPP_INSTALL_PREFIX}" \
-             --with-rexapis="${REX_APIS_INSTALL_PREFIX}" \
-             --with-jobbroker="${GRPC_JOB_BROKER_INSTALL_PREFIX}" \
-+            --with-munge=${EXTERNAL_ROOT}/munge \
-     || die "configure of sqc-rpc-sched failed"
- 
- make -j "${MAKE_JOBS}" || die "build of sqc-rpc-sched failed"
-```
-
 4.Set the URL and token to use QC
 ```
 $ vi sqc-rpc-sched/app/qc_invoker/qc_invoker_slurm_driver.c
@@ -127,8 +95,8 @@ $ vi sqc-rpc-sched/app/qc_invoker/qc_invoker_oqtopus_driver.c
 #define OQTOPUS_REST_TOKEN "oqtopus-dummy-token"
 ```
 
-5.Build
+5.Build (MUNGE is built from source)
 ```
-$ ./scripts/build-app-sqc-scheduler.sh
+$ BUILD_MUNGE=ON ./scripts/build-app-sqc-scheduler.sh
 ```
 

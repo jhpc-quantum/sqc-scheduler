@@ -46,14 +46,7 @@ fbd8f3b7-9697-4d2e-ab32-f1ad38b9e13a
 .
 ```
 
-3.Put Files for Server
- Detailed instructions can be found under `gRPC on HTTPS with JWT Authentication` in [Install and Configure SQC Scheduler(Server)](INSTALL_SERVER.md).
-
-> [!NOTE]
-> For simple-sqc, use `${SIMPLE_SQC_HOME}/etc` instead of
-> `${SQC_HOME}/etc/sqc-scheduler` (no `sqc-scheduler` subdirectory).
-
-4.Run Server
+3.Run Server
 ```
 $ ${SIMPLE_SQC_HOME}/bin/run_simple_sqc_server.sh 0.0.0.0:30002
 ```

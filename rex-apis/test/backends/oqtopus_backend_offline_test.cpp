@@ -281,6 +281,7 @@ TEST_F(OqtopusBackendOfflineTest, SubmitSubmitErrorKeepsJobId) {
     client_->Push(200, kRegisterBody);
     client_->Push(204, "");
     client_->Push(500, "");
+    client_->Push(200, R"({"job_id": "job-1", "status": "registered"})");
 
     auto r = backend_.Submit(ctx_, Input(kQProgram));
 
@@ -288,6 +289,50 @@ TEST_F(OqtopusBackendOfflineTest, SubmitSubmitErrorKeepsJobId) {
     ASSERT_EQ("submit", r.error().stage);
     ASSERT_EQ("job-1", r.error().qcJobId);
     ASSERT_EQ("[submit] HTTP 500", rexapis::ToString(r.error()));
+    ASSERT_EQ(4u, client_->Requests().size());
+}
+
+TEST_F(OqtopusBackendOfflineTest, SubmitLostResponseOfAcceptedJobSucceeds) {
+    client_->Push(200, kRegisterBody);
+    client_->Push(204, "");
+    client_->PushError(rexapis::MakeError(ErrorCode::kTransport, "", "timeout"));
+    client_->Push(200, R"({"job_id": "job-1", "status": "submitted"})");
+
+    auto r = backend_.Submit(ctx_, Input(kQProgram));
+
+    ASSERT_TRUE(r.ok()) << rexapis::ToString(r.error());
+    ASSERT_EQ("job-1", *r);
+    auto requests = client_->Requests();
+    ASSERT_EQ(4u, requests.size());
+    ASSERT_EQ(Method::kGet, requests[3].method);
+    ASSERT_EQ("http://oqtopus/api/jobs/job-1/status", requests[3].url);
+    ASSERT_EQ(kToken, HeaderOf(requests[3], "q-api-token"));
+}
+
+TEST_F(OqtopusBackendOfflineTest, test_negative_SubmitStatusCheckFails) {
+    client_->Push(200, kRegisterBody);
+    client_->Push(204, "");
+    client_->PushError(rexapis::MakeError(ErrorCode::kTransport, "", "timeout"));
+    client_->PushError(rexapis::MakeError(ErrorCode::kTransport, "", "connection refused"));
+
+    auto r = backend_.Submit(ctx_, Input(kQProgram));
+
+    ASSERT_FALSE(r.ok());
+    ASSERT_EQ("[submit] timeout", rexapis::ToString(r.error()));
+    ASSERT_EQ("job-1", r.error().qcJobId);
+}
+
+TEST_F(OqtopusBackendOfflineTest, test_negative_SubmitRejectedIsNotChecked) {
+    client_->Push(200, kRegisterBody);
+    client_->Push(204, "");
+    client_->Push(400, "");
+
+    auto r = backend_.Submit(ctx_, Input(kQProgram));
+
+    ASSERT_FALSE(r.ok());
+    ASSERT_EQ(400, r.error().httpStatus);
+    ASSERT_EQ("job-1", r.error().qcJobId);
+    ASSERT_EQ(3u, client_->Requests().size());
 }
 
 TEST_F(OqtopusBackendOfflineTest, SubmitTransportError) {

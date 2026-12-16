@@ -28,6 +28,34 @@ Error WithJobId(Error error, const std::string& jobId) {
     return error;
 }
 
+///
+/// @brief   Check whether a job was accepted although its submission failed.
+///
+/// @param[in]     client       An HTTP client.
+/// @param[in]     baseUrl      A base URL.
+/// @param[in]     credentials  Credentials.
+/// @param[in]     jobId        A registered QC job ID.
+/// @param[in]     error        The submission error.
+///
+/// @return  True if accepted, false if not or unknown.
+///
+bool WasAccepted(http::Client& client, const std::string& baseUrl, const Credentials& credentials,
+                 const std::string& jobId, const Error& error) {
+    // Other HTTP errors are definite rejections
+    if (error.code != ErrorCode::kTransport && error.httpStatus < 500) {
+        return false;
+    }
+
+    auto qcStatus = Execute(client, StatusCall(baseUrl, credentials, jobId));
+    if (!qcStatus) {
+        REXAPIS_LOG_WARNING("Failed to check OQTOPUS job " + jobId + ": " + ToString(qcStatus.error()));
+        return false;
+    }
+
+    // A job not accepted stays "registered", which is not a known status
+    return ToJobStatus(*qcStatus) != JobStatus::kUnknown;
+}
+
 /// @brief   Key of the job information.
 constexpr const char* kJobInfoKey = "job_info";
 ///
@@ -148,6 +176,12 @@ Result<std::string> OqtopusBackend::Submit(const OperationContext& ctx, const Su
 
     auto sub = Execute(*client_, SubmitCall(baseUrl_, ctx.credentials, reg->jobId, std::move(split->submitBody)));
     if (!sub) {
+        // The job may have been accepted even if the response was lost
+        if (WasAccepted(*client_, baseUrl_, ctx.credentials, reg->jobId, sub.error())) {
+            REXAPIS_LOG_WARNING("OQTOPUS job " + reg->jobId + " was accepted despite an error: " +
+                                ToString(sub.error()));
+            return reg->jobId;
+        }
         return WithJobId(std::move(sub).error(), reg->jobId);
     }
 
