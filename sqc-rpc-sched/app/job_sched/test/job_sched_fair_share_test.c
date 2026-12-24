@@ -78,7 +78,7 @@ s_create_shared_jobs(dbmgr_job_info_t jobs_out[S_SHARED_JOB_COUNT]) {
                       dbmgr_ji_create_job("user1", s_shared_job_specs[i].group_id,
                                           s_shared_job_specs[i].priority, "qprogram-data",
                                           SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                          SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                          SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                           SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                           "remark", "user-token", &jobs_out[i]));
   }
@@ -328,7 +328,7 @@ s_create_queued_job(const char *group_id, uint8_t priority, sqc_chrono_t created
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", group_id, priority, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &ji_ptr));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(ji_ptr));
@@ -443,13 +443,13 @@ void test_fair_share_sched_restore_jobs_cancels_running_jobs(void) {
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_running));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_created));
 
@@ -483,19 +483,19 @@ void test_fair_share_sched_restore_jobs_reenqueues_queued_jobs_in_creation_order
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_a));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_b));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_c));
 
@@ -527,13 +527,13 @@ void test_fair_share_sched_restore_jobs_requeues_preempting_jobs(void) {
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_preempting));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_queued));
 
@@ -558,13 +558,14 @@ void test_fair_share_sched_restore_jobs_requeues_preempting_jobs(void) {
 }
 
 /*
- * leftover QUEUED jobs needing USER_TOKEN/BOTH_TOKEN -> CANCELLED
+ * leftover QUEUED jobs that may use a user token -> CANCELLED
  * a normal QUEUED job is re-enqueued and actually selected
  */
 void test_fair_share_sched_restore_jobs_cancels_queued_jobs_needing_user_token(void) {
   dbmgr_group_info_t gi_ptr = NULL;
   dbmgr_job_info_t job_user_token = NULL;
   dbmgr_job_info_t job_both_token = NULL;
+  dbmgr_job_info_t job_slurm_user_token = NULL;
   dbmgr_job_info_t job_normal = NULL;
   sqc_rpc_sched_job_status_t status = SQC_RPC_SCHED_JOB_STATUS_UNKNOWN;
 
@@ -585,12 +586,19 @@ void test_fair_share_sched_restore_jobs_cancels_queued_jobs_needing_user_token(v
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN,
+                                        SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                                        "remark", "user-token", &job_slurm_user_token));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
+                    dbmgr_ji_create_job("user1", "grp0", 0, "qprogram-data",
+                                        SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &job_normal));
 
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(job_user_token));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(job_both_token));
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(job_slurm_user_token));
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_set_job_status_queued(job_normal));
 
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_fair_share_sched_initialize());
@@ -599,6 +607,8 @@ void test_fair_share_sched_restore_jobs_cancels_queued_jobs_needing_user_token(v
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(job_user_token, &status));
   TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_CANCELLED, status);
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(job_both_token, &status));
+  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_CANCELLED, status);
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_status(job_slurm_user_token, &status));
   TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_CANCELLED, status);
 
   /* re-enqueued, stays QUEUED */
@@ -634,7 +644,7 @@ void test_negative_fair_share_sched_enqueue_rejects_unknown_group(void) {
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "ghost-group", 0, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &ji_ptr));
 
@@ -671,7 +681,7 @@ void test_negative_fair_share_sched_enqueue_returns_timedout_when_queue_full(voi
   TEST_ASSERT_EQUAL(SQC_RESULT_OK,
                     dbmgr_ji_create_job("user1", "grp0", priority, "qprogram-data",
                                         SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 1000,
-                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+                                        SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                         SQC_RPC_SCHED_TRANSPILER_NORMAL,
                                         "remark", "user-token", &ji_ptr));
 

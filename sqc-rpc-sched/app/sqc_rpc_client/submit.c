@@ -135,7 +135,9 @@ s_print_help(void) {
 
   printf("Arguments:\n");
   printf("  QC-TYPE                 QC type of the job; one of:\n");
-  printf("                            rqc-rest, ibm-rest, slurm-rest,\n");
+  printf("                            rqc-rest, ibm-rest,\n");
+  printf("                            slurm-rest-system-token,\n");
+  printf("                            slurm-rest-user-token,\n");
   printf("                            qtm-grpc, qtm-sim-grpc, ibm-dacc,\n");
   printf("                            dummy, a-oqtopusrest-system-token,\n");
   printf("                            a-oqtopusrest-user-token,\n");

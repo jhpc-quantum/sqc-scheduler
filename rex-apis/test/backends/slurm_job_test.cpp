@@ -10,6 +10,8 @@ namespace {
 
 using rexapis::ErrorCode;
 using rexapis::slurm::BuildJobEnv;
+using rexapis::slurm::InputObjectName;
+using rexapis::slurm::ObjectStorageSettings;
 using rexapis::slurm::ParsedJobJson;
 using rexapis::slurm::ParseJobJson;
 using rexapis::slurm::ResourceRequest;
@@ -171,15 +173,61 @@ TEST(SlurmJobTest, test_negative_ParseSourceWithNul) {
                   "program.source contains NUL");
 }
 
-TEST(SlurmJobTest, BuildJobEnv) {
-    SystemSettings sysSettings;
-    sysSettings.bucketUrl = "s3://bucket";
+TEST(SlurmJobTest, BuildJobEnvWithoutObjectStorage) {
+    SystemSettings sysSettings;  // storage is std::nullopt
     ParsedJobJson parsedJob{"qasm", "it's $(rm -rf /)\n\"x\"", ResourceRequest{}};
 
     std::vector<std::string> env = BuildJobEnv(sysSettings, parsedJob, 1024);
 
     ASSERT_EQ((std::vector<std::string>{"SQC_FORMAT=qasm", "SQC_SHOTS=1024",
-                                        "SQC_SOURCE=it's $(rm -rf /)\n\"x\"", "SQC_BUCKET_URL=s3://bucket"}),
+                                        "SQC_SOURCE=it's $(rm -rf /)\n\"x\""}),
+              env);
+}
+
+TEST(SlurmJobTest, BuildJobEnvWithObjectStorage) {
+    SystemSettings sysSettings;
+    sysSettings.storage = ObjectStorageSettings{{"s3.example.com:9000", true, "us-east-1", "AK", "SK"}, "results"};
+    ParsedJobJson parsedJob{"qcx", "Q", ResourceRequest{}};
+
+    std::vector<std::string> env = BuildJobEnv(sysSettings, parsedJob, 5);
+
+    ASSERT_EQ((std::vector<std::string>{"SQC_FORMAT=qcx", "SQC_SHOTS=5", "SQC_SOURCE=Q",
+                                        "SQC_OBJECT_STORAGE_ENDPOINT=https://s3.example.com:9000",
+                                        "SQC_OBJECT_STORAGE_REGION=us-east-1", "SQC_OBJECT_STORAGE_BUCKET=results",
+                                        "SQC_OBJECT_STORAGE_ACCESS_KEY=AK", "SQC_OBJECT_STORAGE_SECRET_KEY=SK"}),
+              env);
+}
+
+TEST(SlurmJobTest, BuildJobEnvWithInputObject) {
+    SystemSettings sysSettings;
+    sysSettings.storage = ObjectStorageSettings{{"minio:9000", false, "r", "AK", "SK"}, "results"};
+    ParsedJobJson parsedJob{"qasm", "Q", ResourceRequest{}};
+
+    std::vector<std::string> env = BuildJobEnv(sysSettings, parsedJob, 5, std::string("inputs/id.qasm"));
+
+    // The source itself is not sent
+    ASSERT_EQ((std::vector<std::string>{"SQC_FORMAT=qasm", "SQC_SHOTS=5", "SQC_INPUT_OBJECT=inputs/id.qasm",
+                                        "SQC_OBJECT_STORAGE_ENDPOINT=http://minio:9000",
+                                        "SQC_OBJECT_STORAGE_REGION=r", "SQC_OBJECT_STORAGE_BUCKET=results",
+                                        "SQC_OBJECT_STORAGE_ACCESS_KEY=AK", "SQC_OBJECT_STORAGE_SECRET_KEY=SK"}),
+              env);
+}
+
+TEST(SlurmJobTest, InputObjectName) {
+    ASSERT_EQ("inputs/abc.qcx", InputObjectName("abc", "qcx"));
+}
+
+TEST(SlurmJobTest, BuildJobEnvSendsEmptyRegion) {
+    SystemSettings sysSettings;
+    sysSettings.storage = ObjectStorageSettings{{"minio:9000", false, "", "AK", "SK"}, "results"};
+    ParsedJobJson parsedJob{"qcx", "Q", ResourceRequest{}};
+
+    std::vector<std::string> env = BuildJobEnv(sysSettings, parsedJob, 5);
+
+    ASSERT_EQ((std::vector<std::string>{"SQC_FORMAT=qcx", "SQC_SHOTS=5", "SQC_SOURCE=Q",
+                                        "SQC_OBJECT_STORAGE_ENDPOINT=http://minio:9000",
+                                        "SQC_OBJECT_STORAGE_REGION=", "SQC_OBJECT_STORAGE_BUCKET=results",
+                                        "SQC_OBJECT_STORAGE_ACCESS_KEY=AK", "SQC_OBJECT_STORAGE_SECRET_KEY=SK"}),
               env);
 }
 

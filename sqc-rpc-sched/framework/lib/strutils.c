@@ -1453,11 +1453,8 @@ sqc_str_trim_right(const char *org, const char *trimchars,
         }
       }
 
-      if ((n = (sqc_result_t)strlen(buf)) > 0) {
-        *retptr = buf;
-      } else {
-        free(buf);
-      }
+      n = (sqc_result_t)strlen(buf);
+      *retptr = buf;
     } else {
       n = SQC_RESULT_NO_MEMORY;
     }
@@ -1489,13 +1486,12 @@ sqc_str_trim_left(const char *org, const char *trimchars,
       }
     }
 
-    if ((n = (sqc_result_t)strlen(st)) > 0) {
-      buf = strdup(st);
-      if (buf != NULL) {
-        *retptr = buf;
-      } else {
-        n = SQC_RESULT_NO_MEMORY;
-      }
+    buf = strdup(st);
+    if (buf != NULL) {
+      n = (sqc_result_t)strlen(buf);
+      *retptr = buf;
+    } else {
+      n = SQC_RESULT_NO_MEMORY;
     }
   } else {
     n = SQC_RESULT_INVALID_ARGS;

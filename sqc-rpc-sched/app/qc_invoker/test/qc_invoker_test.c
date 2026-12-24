@@ -17,9 +17,9 @@ void tearDown(void) {
 void test_qc_invoker_get_driver(void) {
   const qc_invoker_driver_t *driver = NULL;
 
-  // slurm
+  // slurm (both token types share one driver)
   {
-    driver = qc_invoker_get_driver(SQC_RPC_SCHED_QC_TYPE_SLURM_REST);
+    driver = qc_invoker_get_driver(SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN);
     TEST_ASSERT_NOT_NULL(driver);
     TEST_ASSERT_EQUAL_STRING("slurm", driver->name);
     TEST_ASSERT_NOT_NULL(driver->initialize);
@@ -34,6 +34,8 @@ void test_qc_invoker_get_driver(void) {
     TEST_ASSERT_EQUAL(5000, driver->polling_interval_msec);
     TEST_ASSERT_EQUAL(60, driver->max_polling_count);
     TEST_ASSERT_EQUAL(1, driver->max_parallel_jobs);
+    TEST_ASSERT_EQUAL_PTR(driver,
+                          qc_invoker_get_driver(SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN));
   }
 
   // oqtopus (all token types share one driver)
@@ -136,7 +138,8 @@ void test_qc_invoker_get_max_parallel_jobs(void) {
     sqc_rpc_sched_qc_type_t qc_type;
     uint32_t expected;
   } cases[] = {
-    { SQC_RPC_SCHED_QC_TYPE_SLURM_REST, SLURM_REST_MAX_PARALLEL_JOBS },
+    { SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN, SLURM_REST_MAX_PARALLEL_JOBS },
+    { SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN, SLURM_REST_MAX_PARALLEL_JOBS },
     { SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_SYSTEM_TOKEN, OQTOPUS_REST_MAX_PARALLEL_JOBS },
     { SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_USER_TOKEN, OQTOPUS_REST_MAX_PARALLEL_JOBS },
     { SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN, OQTOPUS_REST_MAX_PARALLEL_JOBS },
@@ -159,7 +162,8 @@ void test_qc_invoker_get_preempt_enabled(void) {
     sqc_rpc_sched_qc_type_t qc_type;
     bool expected;
   } cases[] = {
-    { SQC_RPC_SCHED_QC_TYPE_SLURM_REST, false },
+    { SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN, false },
+    { SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN, false },
     { SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_SYSTEM_TOKEN, false },
     { SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_USER_TOKEN, false },
     { SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN, false },
@@ -232,7 +236,7 @@ void test_negative_qc_invoker_get_backend_info_unsupported_qc_type(void) {
 
   // qc_type without backend info support
   {
-    rc = qc_invoker_get_backend_info(SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+    rc = qc_invoker_get_backend_info(SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
                                      SQC_RPC_SCHED_BACKEND_INFO_KIND_CONFIGURATION, &info, &msg);
     TEST_ASSERT_EQUAL(SQC_RESULT_UNSUPPORTED, rc);
     TEST_ASSERT_NULL(info);

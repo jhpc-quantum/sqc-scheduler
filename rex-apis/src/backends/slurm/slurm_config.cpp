@@ -5,7 +5,14 @@
 
 #include "backends/slurm/slurm_config.hpp"
 
+#include <utility>
+
 namespace rexapis::slurm {
+
+bool HasRequiredObjectStorageValues(const ObjectStorageSettings& storage) {
+    return !storage.connection.host.empty() && !storage.bucket.empty() &&
+           !storage.connection.accessKey.empty() && !storage.connection.secretKey.empty();
+}
 
 SystemSettings RccsCloudSettings() {
     SystemSettings sysSettings;
@@ -18,14 +25,28 @@ SystemSettings RccsCloudSettings() {
     sysSettings.standardOutput = rccs_cloud::kStandardOutput;
     sysSettings.standardError = rccs_cloud::kStandardError;
     sysSettings.environment.assign(std::begin(rccs_cloud::kEnvironment), std::end(rccs_cloud::kEnvironment));
-    sysSettings.bucketUrl = rccs_cloud::kBucketUrl;
     sysSettings.script = rccs_cloud::kScript;
     sysSettings.download = rccs_cloud::kDownload;
     sysSettings.readLocalResult = rccs_cloud::kReadLocalResult;
-    sysSettings.storage = {rccs_cloud::kMinioHost, rccs_cloud::kMinioHttps, rccs_cloud::kMinioRegion,
-                           rccs_cloud::kMinioAccessKey, rccs_cloud::kMinioSecretKey};
-    sysSettings.bucket = rccs_cloud::kMinioBucket;
+    // sim.py reads only SQC_SOURCE; follow kUseObjectStorage once it reads SQC_INPUT_OBJECT
+    sysSettings.uploadInput = false;
+    if (rccs_cloud::kUseObjectStorage) {
+        ObjectStorageSettings storage;
+        storage.connection = {rccs_cloud::kObjectStorageHost, rccs_cloud::kObjectStorageHttps,
+                              rccs_cloud::kObjectStorageRegion, rccs_cloud::kObjectStorageAccessKey,
+                              rccs_cloud::kObjectStorageSecretKey};
+        storage.bucket = rccs_cloud::kObjectStorageBucket;
+        sysSettings.storage = std::move(storage);
+    }
     return sysSettings;
+}
+
+std::string RoquoScript(bool uploadInput) {
+    // The wrapper path is a build-time constant; user values come only from SQC_* variables
+    return std::string("#!/bin/bash\n") +
+           "exec \"" + roquo::kWrapperPath + "\" --format \"$SQC_FORMAT\" --shots \"$SQC_SHOTS\""
+           " --object \"results/result-$SLURM_JOB_ID.json\"" +
+           (uploadInput ? " --input-object \"$SQC_INPUT_OBJECT\"\n" : " -- \"$SQC_SOURCE\"\n");
 }
 
 SystemSettings RoquoSettings() {
@@ -40,20 +61,20 @@ SystemSettings RoquoSettings() {
     sysSettings.standardOutput = roquo::kStandardOutput;
     sysSettings.standardError = roquo::kStandardError;
     sysSettings.environment.assign(std::begin(roquo::kEnvironment), std::end(roquo::kEnvironment));
-    sysSettings.account = roquo::kAccount;
     sysSettings.qos = roquo::kQos;
     sysSettings.timeLimitMinutes = roquo::kTimeLimitMinutes;
-    sysSettings.bucketUrl = roquo::kBucketUrl;
-    // The wrapper path is a build-time constant; user values come only from SQC_* variables
-    sysSettings.script = std::string("#!/bin/bash\n") +
-                         "exec \"" + roquo::kWrapperPath + "\" --format \"$SQC_FORMAT\" --shots \"$SQC_SHOTS\""
-                         " --bucket-url \"$SQC_BUCKET_URL\" --object \"results/result-$SLURM_JOB_ID.json\""
-                         " -- \"$SQC_SOURCE\"\n";
+    // The input goes through the object storage whenever there is one
+    sysSettings.uploadInput = roquo::kUseObjectStorage;
+    sysSettings.script = RoquoScript(sysSettings.uploadInput);
     sysSettings.download = roquo::kDownload;
     sysSettings.readLocalResult = roquo::kReadLocalResult;
-    sysSettings.storage = {roquo::kMinioHost, roquo::kMinioHttps, roquo::kMinioRegion,
-                           roquo::kMinioAccessKey, roquo::kMinioSecretKey};
-    sysSettings.bucket = roquo::kMinioBucket;
+    if (roquo::kUseObjectStorage) {
+        ObjectStorageSettings storage;
+        storage.connection = {roquo::kObjectStorageHost, roquo::kObjectStorageHttps, roquo::kObjectStorageRegion,
+                              roquo::kObjectStorageAccessKey, roquo::kObjectStorageSecretKey};
+        storage.bucket = roquo::kObjectStorageBucket;
+        sysSettings.storage = std::move(storage);
+    }
     return sysSettings;
 }
 

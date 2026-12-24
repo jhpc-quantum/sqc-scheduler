@@ -75,7 +75,9 @@ s_print_help_submit(const char* argv0) {
   std::cout << std::endl;
   std::cout << "Arguments:" << std::endl;
   std::cout << "  QC-TYPE              QC type of the job; one of:" << std::endl;
-  std::cout << "                         rqc-rest, ibm-rest, slurm-rest," << std::endl;
+  std::cout << "                         rqc-rest, ibm-rest," << std::endl;
+  std::cout << "                         slurm-rest-system-token," << std::endl;
+  std::cout << "                         slurm-rest-user-token," << std::endl;
   std::cout << "                         qtm-grpc, qtm-sim-grpc, ibm-dacc," << std::endl;
   std::cout << "                         dummy, a-oqtopusrest-system-token," << std::endl;
   std::cout << "                         a-oqtopusrest-user-token," << std::endl;

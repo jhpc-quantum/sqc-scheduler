@@ -27,6 +27,7 @@ using rexapis::Json;
 using rexapis::SubmitInput;
 using rexapis::http::Method;
 using rexapis::http::Request;
+using rexapis::slurm::ObjectStorageSettings;
 using rexapis::slurm::SystemSettings;
 using rexapis::slurm::SlurmBackend;
 using rexapis::test::FakeHttpClient;
@@ -602,11 +603,10 @@ protected:
 
         sysSettings_.partition = "debug";
         sysSettings_.workingDir = workDir_.string();
-        sysSettings_.bucketUrl = "s3://bucket";
         sysSettings_.script = kScript;
         sysSettings_.download = true;
-        sysSettings_.storage = {"minio:9000", false, "us-east-1", "AK", "SK"};
-        sysSettings_.bucket = "results-bucket";
+        sysSettings_.storage = ObjectStorageSettings{
+            {"minio:9000", false, "us-east-1", "AK", "SK"}, "results-bucket"};
     }
 
     void TearDown() override {
@@ -654,11 +654,15 @@ TEST_F(SlurmBackendOfflineTest, SubmitSuccess) {
     ASSERT_EQ("results/myjob-%j.stdout", *job->GetString("standard_output"));
     ASSERT_EQ("results/myjob-%j.stderr", *job->GetString("standard_error"));
     auto env = job->Get("environment");
-    ASSERT_EQ(6u, env->Size());
+    ASSERT_EQ(10u, env->Size());
     ASSERT_EQ("SQC_FORMAT=qasm", *env->At(2)->AsString());
     ASSERT_EQ("SQC_SHOTS=1000", *env->At(3)->AsString());
     ASSERT_EQ("SQC_SOURCE=OPENQASM 2.0;", *env->At(4)->AsString());
-    ASSERT_EQ("SQC_BUCKET_URL=s3://bucket", *env->At(5)->AsString());
+    ASSERT_EQ("SQC_OBJECT_STORAGE_ENDPOINT=http://minio:9000", *env->At(5)->AsString());
+    ASSERT_EQ("SQC_OBJECT_STORAGE_REGION=us-east-1", *env->At(6)->AsString());
+    ASSERT_EQ("SQC_OBJECT_STORAGE_BUCKET=results-bucket", *env->At(7)->AsString());
+    ASSERT_EQ("SQC_OBJECT_STORAGE_ACCESS_KEY=AK", *env->At(8)->AsString());
+    ASSERT_EQ("SQC_OBJECT_STORAGE_SECRET_KEY=SK", *env->At(9)->AsString());
     ASSERT_EQ(kScript, *job->GetString("script"));
 }
 
@@ -814,7 +818,6 @@ TEST(SlurmApiTest, BuildSubmitBodyWithSettingsAndResources) {
     using rexapis::slurm::BuildSubmitBody;
     using rexapis::slurm::ResourceRequest;
     SystemSettings sysSettings = rexapis::slurm::RccsCloudSettings();
-    sysSettings.account = "proj01";
     sysSettings.qos = "normal";
     sysSettings.timeLimitMinutes = 4320;
     ResourceRequest resourceReq;
@@ -823,7 +826,7 @@ TEST(SlurmApiTest, BuildSubmitBodyWithSettingsAndResources) {
     resourceReq.tasksPerNode = 4;
     resourceReq.cpusPerTask = 36;
 
-    Json job = JobOf(BuildSubmitBody(sysSettings, {}, "s", resourceReq));
+    Json job = JobOf(BuildSubmitBody(sysSettings, {}, "s", resourceReq, "proj01"));
 
     ASSERT_EQ("proj01", *job.GetString("account"));
     ASSERT_EQ("normal", *job.GetString("qos"));
@@ -932,6 +935,60 @@ TEST_F(SlurmBackendOfflineTest, GetResultStoreError) {
     ASSERT_EQ("object store: NoSuchKey", r.error().detail);
 }
 
+TEST_F(SlurmBackendOfflineTest, GetResultWithoutObjectStorage) {
+    sysSettings_.storage.reset();
+
+    auto r = Backend().GetResult(ctx_, "333");
+
+    ASSERT_EQ(ErrorCode::kInternal, r.error().code);
+    ASSERT_EQ("[result] Result not found: 333", rexapis::ToString(r.error()));
+    ASSERT_TRUE(store_->Requests().empty());
+}
+
+TEST_F(SlurmBackendOfflineTest, GetResultFromLocalFileWithoutObjectStorage) {
+    sysSettings_.storage.reset();
+    WriteResult("333", R"({"counts":{"00":1}})");
+
+    auto r = Backend().GetResult(ctx_, "333");
+
+    ASSERT_TRUE(r.ok()) << rexapis::ToString(r.error());
+    ASSERT_EQ(R"({"counts":{"00":1}})", *r);
+}
+
+TEST_F(SlurmBackendOfflineTest, test_negative_GetResultLocationWithoutObjectStorage) {
+    sysSettings_.storage.reset();
+    sysSettings_.download = false;
+
+    auto r = Backend().GetResult(ctx_, "333");
+
+    ASSERT_EQ(ErrorCode::kInvalidArgs, r.error().code);
+    ASSERT_EQ("[result] No object storage for the result location", rexapis::ToString(r.error()));
+}
+
+TEST_F(SlurmBackendOfflineTest, SubmitWithoutObjectStorage) {
+    sysSettings_.storage.reset();
+    client_->Push(200, R"({"job_id": 333})");
+
+    auto r = Backend().Submit(ctx_, Input("OPENQASM 2.0;", 1000));
+
+    ASSERT_TRUE(r.ok()) << rexapis::ToString(r.error());
+    auto body = Json::Parse(client_->Requests()[0].body);
+    ASSERT_TRUE(body.ok());
+    const std::string env = body->Get("job")->Get("environment")->Dump();
+    ASSERT_NE(std::string::npos, env.find("SQC_SOURCE="));
+    ASSERT_EQ(std::string::npos, env.find("SQC_OBJECT_STORAGE_"));
+}
+
+TEST_F(SlurmBackendOfflineTest, test_negative_SubmitInvalidObjectStorage) {
+    sysSettings_.storage->connection.secretKey.clear();
+
+    auto r = Backend().Submit(ctx_, Input("OPENQASM 2.0;", 1000));
+
+    ASSERT_EQ(ErrorCode::kInvalidArgs, r.error().code);
+    ASSERT_EQ("[submit] Invalid object storage setting value", rexapis::ToString(r.error()));
+    ASSERT_TRUE(client_->Requests().empty());
+}
+
 TEST_F(SlurmBackendOfflineTest, GetResultSkipsLocalFileWhenDisabled) {
     sysSettings_.readLocalResult = false;
     WriteResult("333", R"({"counts":{"00":1}})");
@@ -953,13 +1010,13 @@ TEST_F(SlurmBackendOfflineTest, GetResultInvalidJson) {
     ASSERT_EQ("result", r.error().stage);
 }
 
-TEST_F(SlurmBackendOfflineTest, GetResultEmptyMinioSetting) {
-    sysSettings_.storage.host = "";
+TEST_F(SlurmBackendOfflineTest, GetResultEmptyObjectStorageHost) {
+    sysSettings_.storage->connection.host = "";
 
     auto r = Backend().GetResult(ctx_, "333");
 
     ASSERT_EQ(ErrorCode::kInvalidArgs, r.error().code);
-    ASSERT_EQ("[result] Invalid MinIO setting value", rexapis::ToString(r.error()));
+    ASSERT_EQ("[result] Invalid object storage setting value", rexapis::ToString(r.error()));
     ASSERT_TRUE(store_->Requests().empty());
 }
 
@@ -1059,20 +1116,20 @@ TEST_F(SlurmBackendOfflineTest, GetStatusEmptyJobState) {
     ASSERT_EQ("status", r.error().stage);
 }
 
-TEST_F(SlurmBackendOfflineTest, GetResultEmptyMinioCredentials) {
+TEST_F(SlurmBackendOfflineTest, GetResultEmptyObjectStorageCredentials) {
     const SystemSettings base = sysSettings_;
     for (const char* key : {"accessKey", "secretKey"}) {
         sysSettings_ = base;
         if (std::string(key) == "accessKey") {
-            sysSettings_.storage.accessKey = "";
+            sysSettings_.storage->connection.accessKey = "";
         } else {
-            sysSettings_.storage.secretKey = "";
+            sysSettings_.storage->connection.secretKey = "";
         }
 
         auto r = Backend().GetResult(ctx_, "333");
 
         ASSERT_EQ(ErrorCode::kInvalidArgs, r.error().code) << key;
-        ASSERT_EQ("[result] Invalid MinIO setting value", rexapis::ToString(r.error())) << key;
+        ASSERT_EQ("[result] Invalid object storage setting value", rexapis::ToString(r.error())) << key;
     }
     ASSERT_TRUE(store_->Requests().empty());
 }
@@ -1083,12 +1140,12 @@ TEST_F(SlurmBackendOfflineTest, GetResultNullStore) {
     auto r = backend.GetResult(ctx_, "333");
 
     ASSERT_EQ(ErrorCode::kInvalidArgs, r.error().code);
-    ASSERT_EQ("[result] Invalid MinIO setting value", rexapis::ToString(r.error()));
+    ASSERT_EQ("[result] Invalid object storage setting value", rexapis::ToString(r.error()));
 }
 
 TEST_F(SlurmBackendOfflineTest, GetResultLocationUsesHttps) {
     sysSettings_.download = false;
-    sysSettings_.storage.https = true;
+    sysSettings_.storage->connection.https = true;
 
     auto r = Backend().GetResult(ctx_, "333");
 
@@ -1154,19 +1211,49 @@ TEST(SlurmConfigTest, RccsCloudSettingsUseConstants) {
     ASSERT_EQ(rccs::kStandardError, sysSettings.standardError);
     ASSERT_EQ((std::vector<std::string>(std::begin(rccs::kEnvironment), std::end(rccs::kEnvironment))),
               sysSettings.environment);
-    ASSERT_TRUE(sysSettings.account.empty());
     ASSERT_TRUE(sysSettings.qos.empty());
     ASSERT_FALSE(sysSettings.timeLimitMinutes);
-    ASSERT_EQ(rccs::kBucketUrl, sysSettings.bucketUrl);
     ASSERT_EQ(rccs::kScript, sysSettings.script);
     ASSERT_EQ(rccs::kDownload, sysSettings.download);
     ASSERT_EQ(rccs::kReadLocalResult, sysSettings.readLocalResult);
-    ASSERT_EQ(rccs::kMinioHost, sysSettings.storage.host);
-    ASSERT_EQ(rccs::kMinioHttps, sysSettings.storage.https);
-    ASSERT_EQ(rccs::kMinioRegion, sysSettings.storage.region);
-    ASSERT_EQ(rccs::kMinioAccessKey, sysSettings.storage.accessKey);
-    ASSERT_EQ(rccs::kMinioSecretKey, sysSettings.storage.secretKey);
-    ASSERT_EQ(rccs::kMinioBucket, sysSettings.bucket);
+    ASSERT_EQ(rccs::kUseObjectStorage, sysSettings.storage.has_value());
+}
+
+TEST(SlurmConfigTest, RoquoSettingsUseObjectStorageConstants) {
+    namespace roquo = rexapis::slurm::roquo;
+    const SystemSettings sysSettings = rexapis::slurm::RoquoSettings();
+
+    ASSERT_TRUE(roquo::kUseObjectStorage);
+    ASSERT_TRUE(sysSettings.storage.has_value());
+    ASSERT_EQ(roquo::kObjectStorageHost, sysSettings.storage->connection.host);
+    ASSERT_EQ(roquo::kObjectStorageHttps, sysSettings.storage->connection.https);
+    ASSERT_EQ(roquo::kObjectStorageRegion, sysSettings.storage->connection.region);
+    ASSERT_EQ(roquo::kObjectStorageAccessKey, sysSettings.storage->connection.accessKey);
+    ASSERT_EQ(roquo::kObjectStorageSecretKey, sysSettings.storage->connection.secretKey);
+    ASSERT_EQ(roquo::kObjectStorageBucket, sysSettings.storage->bucket);
+}
+
+TEST(SlurmConfigTest, HasRequiredObjectStorageValues) {
+    const ObjectStorageSettings full{{"minio:9000", false, "", "AK", "SK"}, "bucket"};
+    ASSERT_TRUE(rexapis::slurm::HasRequiredObjectStorageValues(full));  // region may be empty
+
+    const std::vector<void (*)(ObjectStorageSettings&)> clears = {
+        +[](ObjectStorageSettings& s) { s.connection.host.clear(); },
+        +[](ObjectStorageSettings& s) { s.connection.accessKey.clear(); },
+        +[](ObjectStorageSettings& s) { s.connection.secretKey.clear(); },
+        +[](ObjectStorageSettings& s) { s.bucket.clear(); },
+    };
+    for (std::size_t i = 0; i < clears.size(); ++i) {
+        ObjectStorageSettings storage = full;
+        clears[i](storage);
+        ASSERT_FALSE(rexapis::slurm::HasRequiredObjectStorageValues(storage)) << i;
+    }
+}
+
+TEST(SlurmConfigTest, ScriptsDoNotPassBucketUrl) {
+    // The object storage is given to the job only as SQC_OBJECT_STORAGE_* variables
+    ASSERT_EQ(std::string::npos, rexapis::slurm::RccsCloudSettings().script.find("bucket-url"));
+    ASSERT_EQ(std::string::npos, rexapis::slurm::RoquoSettings().script.find("bucket-url"));
 }
 
 TEST(SlurmConfigTest, RoquoSettingsUseBearerToken) {
@@ -1187,17 +1274,25 @@ TEST(SlurmConfigTest, test_negative_FindSystemSettingsEmpty) {
     ASSERT_EQ("Slurm system is required", rexapis::ToString(r.error()));
 }
 
+// Input ID generator returning a fixed value
+rexapis::Result<std::string> FixedId() {
+    return std::string("00000000-0000-4000-8000-000000000001");
+}
+
 // Submits a job JSON with the ROQUO settings and returns the "job" object sent
-Json SubmitToRoquo(const std::shared_ptr<FakeHttpClient>& client, const std::string& qprogram) {
+Json SubmitToRoquo(const std::shared_ptr<FakeHttpClient>& client, const std::string& qprogram,
+                   const std::shared_ptr<FakeObjectStore>& store = std::make_shared<FakeObjectStore>()) {
     SystemSettings sysSettings = rexapis::slurm::RoquoSettings();
     sysSettings.workingDir = "/work";
+    // The object storage constants are empty in the source
+    sysSettings.storage = ObjectStorageSettings{{"minio:9000", false, "", "AK", "SK"}, "bucket"};
     client->Push(200, R"({"job_id": 333})");
     SubmitInput input;
     input.qprogram = qprogram;
     input.circuitFmt = REXAPIS_CIRCUIT_FMT_JSON;
     input.shots = 100;
 
-    auto r = SlurmBackend(kBaseUrl, client, nullptr, sysSettings).Submit(OperationContext{}, input);
+    auto r = SlurmBackend(kBaseUrl, client, store, sysSettings, FixedId).Submit(OperationContext{}, input);
 
     EXPECT_TRUE(r.ok()) << rexapis::ToString(r.error());
     auto body = Json::Parse(client->Requests().back().body);
@@ -1205,8 +1300,27 @@ Json SubmitToRoquo(const std::shared_ptr<FakeHttpClient>& client, const std::str
     return *body->Get("job");
 }
 
+TEST_F(SlurmBackendOfflineTest, SubmitWithAccount) {
+    SystemSettings roquo = rexapis::slurm::RoquoSettings();
+    roquo.storage = sysSettings_.storage;
+
+    // R-CCS Cloud and ROQUO
+    for (const auto& sysSettings : {sysSettings_, roquo}) {
+        client_->Push(200, R"({"job_id": 333})");
+        SubmitInput input = Input("q", 1);
+        input.account = "group01";
+
+        auto r = SlurmBackend(kBaseUrl, client_, store_, sysSettings, FixedId).Submit(ctx_, input);
+
+        ASSERT_TRUE(r.ok()) << rexapis::ToString(r.error());
+        auto body = Json::Parse(client_->Requests().back().body);
+        ASSERT_TRUE(body.ok());
+        ASSERT_EQ("group01", *body->Get("job")->GetString("account")) << sysSettings.name;
+    }
+}
+
 TEST_F(SlurmBackendOfflineTest, SubmitRoquoQasmDefaults) {
-    Json job = SubmitToRoquo(client_, R"({"version": 1, "program": {"format": "qasm", "source": "Q"}})");
+    Json job = SubmitToRoquo(client_, R"({"version": 1, "program": {"format": "qasm", "source": "Q"}})", store_);
 
     ASSERT_EQ("roquo", *job.GetString("partition"));
     ASSERT_EQ("normal", *job.GetString("qos"));
@@ -1221,10 +1335,22 @@ TEST_F(SlurmBackendOfflineTest, SubmitRoquoQasmDefaults) {
     const std::string script = *job.GetString("script");
     ASSERT_EQ(0u, script.find("#!/bin/bash\nexec \""));
     ASSERT_NE(std::string::npos, script.find(R"(--format "$SQC_FORMAT")"));
-    ASSERT_NE(std::string::npos, script.find(R"(-- "$SQC_SOURCE")"));
+    ASSERT_NE(std::string::npos, script.find(R"(--input-object "$SQC_INPUT_OBJECT")"));
+    ASSERT_EQ(std::string::npos, script.find("SQC_SOURCE"));
     ASSERT_EQ(R"(["PATH=/usr/bin:/bin","SLURM_NTASKS=4","SLURM_NTASKS_PER_NODE=4","SLURM_CPUS_PER_TASK=36",)"
-              R"("SQC_FORMAT=qasm","SQC_SHOTS=100","SQC_SOURCE=Q","SQC_BUCKET_URL="])",
+              R"("SQC_FORMAT=qasm","SQC_SHOTS=100",)"
+              R"("SQC_INPUT_OBJECT=inputs/00000000-0000-4000-8000-000000000001.qasm",)"
+              R"("SQC_OBJECT_STORAGE_ENDPOINT=http://minio:9000","SQC_OBJECT_STORAGE_REGION=",)"
+              R"("SQC_OBJECT_STORAGE_BUCKET=bucket","SQC_OBJECT_STORAGE_ACCESS_KEY=AK",)"
+              R"("SQC_OBJECT_STORAGE_SECRET_KEY=SK"])",
               job.Get("environment")->Dump());
+
+    // The source is uploaded before the submission
+    auto puts = store_->Puts();
+    ASSERT_EQ(1u, puts.size());
+    ASSERT_EQ("bucket", puts[0].bucket);
+    ASSERT_EQ("inputs/00000000-0000-4000-8000-000000000001.qasm", puts[0].object);
+    ASSERT_EQ("Q", puts[0].content);
 }
 
 TEST_F(SlurmBackendOfflineTest, SubmitRoquoQcxDefaults) {
@@ -1245,6 +1371,129 @@ TEST_F(SlurmBackendOfflineTest, SubmitRoquoOverridesResources) {
     ASSERT_EQ(4, *job.GetInt("tasks_per_node"));
     // 2 nodes x 4 tasks per node
     ASSERT_NE(std::string::npos, job.Get("environment")->Dump().find(R"("SLURM_NTASKS=8")"));
+}
+
+TEST_F(SlurmBackendOfflineTest, SubmitRoquoQcxUploadsWithFormatExtension) {
+    Json job = SubmitToRoquo(client_, R"({"version": 1, "program": {"format": "qcx", "source": "X"}})", store_);
+
+    ASSERT_EQ("inputs/00000000-0000-4000-8000-000000000001.qcx", store_->Puts().at(0).object);
+    ASSERT_NE(std::string::npos,
+              job.Get("environment")->Dump().find(
+                  R"("SQC_INPUT_OBJECT=inputs/00000000-0000-4000-8000-000000000001.qcx")"));
+}
+
+TEST_F(SlurmBackendOfflineTest, SubmitUploadsInputWithGeneratedId) {
+    sysSettings_.uploadInput = true;
+    client_->Push(200, R"({"job_id": 333})");
+
+    auto r = Backend().Submit(ctx_, Input("OPENQASM 2.0;", 10));
+
+    ASSERT_TRUE(r.ok()) << rexapis::ToString(r.error());
+    auto puts = store_->Puts();
+    ASSERT_EQ(1u, puts.size());
+    ASSERT_EQ("results-bucket", puts[0].bucket);
+    ASSERT_EQ("OPENQASM 2.0;", puts[0].content);
+    // inputs/<uuid>.qasm with the default generator
+    ASSERT_EQ(0u, puts[0].object.find("inputs/"));
+    ASSERT_EQ(std::string("inputs/").size() + 36 + std::string(".qasm").size(), puts[0].object.size());
+    ASSERT_EQ(".qasm", puts[0].object.substr(puts[0].object.size() - 5));
+
+    auto body = Json::Parse(client_->Requests()[0].body);
+    const std::string env = body->Get("job")->Get("environment")->Dump();
+    ASSERT_NE(std::string::npos, env.find("\"SQC_INPUT_OBJECT=" + puts[0].object + "\""));
+    ASSERT_EQ(std::string::npos, env.find("SQC_SOURCE="));
+}
+
+TEST_F(SlurmBackendOfflineTest, test_negative_SubmitNotSentWhenUploadFails) {
+    sysSettings_.uploadInput = true;
+    store_->PushPut(rexapis::MakeError(ErrorCode::kTransport, "", "object store: connection refused"));
+
+    auto r = Backend().Submit(ctx_, Input("OPENQASM 2.0;", 10));
+
+    ASSERT_EQ(ErrorCode::kTransport, r.error().code);
+    ASSERT_EQ("[submit] Failed to upload input", rexapis::ToString(r.error()));
+    ASSERT_EQ("object store: connection refused", r.error().detail);
+    ASSERT_TRUE(client_->Requests().empty());
+}
+
+TEST_F(SlurmBackendOfflineTest, test_negative_SubmitNotSentWhenIdFails) {
+    sysSettings_.uploadInput = true;
+    auto failingId = []() -> rexapis::Result<std::string> {
+        return rexapis::MakeError(ErrorCode::kInternal, "", "uuid: no entropy");
+    };
+
+    auto r = SlurmBackend(kBaseUrl, client_, store_, sysSettings_, failingId).Submit(ctx_, Input("q", 1));
+
+    ASSERT_EQ(ErrorCode::kInternal, r.error().code);
+    ASSERT_EQ("[submit] Failed to upload input", rexapis::ToString(r.error()));
+    ASSERT_EQ("uuid: no entropy", r.error().detail);
+    ASSERT_TRUE(store_->Puts().empty());
+    ASSERT_TRUE(client_->Requests().empty());
+}
+
+TEST_F(SlurmBackendOfflineTest, test_negative_SubmitInvalidJobJsonDoesNotUpload) {
+    sysSettings_.uploadInput = true;
+    SubmitInput input = Input("q", 1);
+    input.qprogram = R"({"version": 2, "program": {"format": "qasm", "source": "q"}})";
+
+    auto r = Backend().Submit(ctx_, input);
+
+    ASSERT_EQ("[submit] version must be 1", rexapis::ToString(r.error()));
+    ASSERT_TRUE(store_->Puts().empty());
+    ASSERT_TRUE(client_->Requests().empty());
+}
+
+TEST_F(SlurmBackendOfflineTest, test_negative_SubmitUploadWithoutStorage) {
+    sysSettings_.uploadInput = true;
+    sysSettings_.storage.reset();
+
+    auto r = Backend().Submit(ctx_, Input("q", 1));
+
+    ASSERT_EQ(ErrorCode::kInvalidArgs, r.error().code);
+    ASSERT_EQ("[submit] Invalid object storage setting value", rexapis::ToString(r.error()));
+    ASSERT_TRUE(store_->Puts().empty());
+    ASSERT_TRUE(client_->Requests().empty());
+}
+
+TEST_F(SlurmBackendOfflineTest, test_negative_SubmitUploadWithoutStore) {
+    sysSettings_.uploadInput = true;
+
+    auto r = SlurmBackend(kBaseUrl, client_, nullptr, sysSettings_).Submit(ctx_, Input("q", 1));
+
+    ASSERT_EQ(ErrorCode::kInvalidArgs, r.error().code);
+    ASSERT_EQ("[submit] Invalid object storage setting value", rexapis::ToString(r.error()));
+    ASSERT_TRUE(client_->Requests().empty());
+}
+
+TEST_F(SlurmBackendOfflineTest, test_negative_SubmitUploadWithEmptyStorageValue) {
+    sysSettings_.uploadInput = true;
+    sysSettings_.storage->bucket.clear();
+
+    auto r = Backend().Submit(ctx_, Input("q", 1));
+
+    ASSERT_EQ("[submit] Invalid object storage setting value", rexapis::ToString(r.error()));
+    ASSERT_TRUE(store_->Puts().empty());
+    ASSERT_TRUE(client_->Requests().empty());
+}
+
+TEST(SlurmConfigTest, UploadInputFollowsSystem) {
+    ASSERT_EQ(rexapis::slurm::roquo::kUseObjectStorage, rexapis::slurm::RoquoSettings().uploadInput);
+    // sim.py on R-CCS Cloud reads only SQC_SOURCE
+    ASSERT_FALSE(rexapis::slurm::RccsCloudSettings().uploadInput);
+    ASSERT_EQ(std::string::npos, rexapis::slurm::RccsCloudSettings().script.find("SQC_INPUT_OBJECT"));
+}
+
+TEST(SlurmConfigTest, RoquoScriptPassesInputObjectOrSource) {
+    const std::string upload = rexapis::slurm::RoquoScript(true);
+    ASSERT_NE(std::string::npos, upload.find(R"( --input-object "$SQC_INPUT_OBJECT")"));
+    ASSERT_EQ(std::string::npos, upload.find("SQC_SOURCE"));
+
+    const std::string source = rexapis::slurm::RoquoScript(false);
+    ASSERT_NE(std::string::npos, source.find(R"( -- "$SQC_SOURCE")"));
+    ASSERT_EQ(std::string::npos, source.find("SQC_INPUT_OBJECT"));
+
+    ASSERT_EQ(rexapis::slurm::RoquoScript(rexapis::slurm::roquo::kUseObjectStorage),
+              rexapis::slurm::RoquoSettings().script);
 }
 
 }  // namespace

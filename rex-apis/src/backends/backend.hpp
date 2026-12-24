@@ -41,6 +41,7 @@ struct SubmitInput {
     std::uint32_t shots = 0;        ///< Number of shots.
     std::uint32_t transpiler = 0;   ///< REXAPIS_TRANSPILER_*.
     std::string remark;         ///< Free text.
+    std::string account;        ///< Slurm account; not sent if empty.
 };
 
 ///

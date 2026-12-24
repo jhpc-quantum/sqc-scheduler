@@ -256,10 +256,13 @@ $ export SQC_LOG_ROTATESIZE=10M
 ## Start SQC Scheduler
 
 ```
-$ ${SQC_HOME}/bin/sqc_rpc_sched 0.0.0.0:30001 0.0.0.0:30002 slurm-rest
+$ ${SQC_HOME}/bin/sqc_rpc_sched 0.0.0.0:30001 0.0.0.0:30002 slurm-rest-system-token
 ```
 
 `0.0.0.0:30001` and `0.0.0.0:30002` are addresses and ports that the RPC scheduler listens on for simple TCP RPC and for gRPC.
 Even if you don't plan to use one protocol, you still need to specify a listen address and a port for both protocols.
 
-`slurm-rest` is type of QC the SQC scheduler services for.
+`slurm-rest-system-token` is type of QC the SQC scheduler services for.
+Use `slurm-rest-system-token` to submit jobs to Slurm with the token of the system,
+or `slurm-rest-user-token` to submit them with the token given by each user.
+With `slurm-rest-user-token`, jobs are not restored when the SQC scheduler restarts, because the user token is not saved.

@@ -17,9 +17,9 @@ using rexapis::SubmitInput;
 using rexapis::ibm_dacc::IbmDaccBackend;
 
 // Quantum System settings; set values before compiling. Tests are skipped while kEndpoint is empty
-// Authentication, backend and S3 settings come from backends/ibm_dacc/ibm_dacc_config.hpp
+// Authentication (except the API key), backend and S3 settings come from backends/ibm_dacc/ibm_dacc_config.hpp
 const std::string kEndpoint = "";   // e.g. https://host/api
-const std::string kToken = "";      // API key; empty uses kApiKey
+const std::string kToken = "";      // IBM Cloud API key
 const std::chrono::seconds kPollingInterval{5};
 const int kMaxPollingCount = 120;
 

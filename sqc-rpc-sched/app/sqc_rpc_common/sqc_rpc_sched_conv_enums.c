@@ -87,8 +87,8 @@ sqc_rpc_sched_qc_type_from_string(const char *str, sqc_rpc_sched_qc_type_t *qc_t
     } else if (strcmp(str, "ibm-rest") == 0) {
       *qc_type = SQC_RPC_SCHED_QC_TYPE_IBM_REST;
       ret = true;
-    } else if (strcmp(str, "slurm-rest") == 0) {
-      *qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+    } else if (strcmp(str, "slurm-rest-system-token") == 0) {
+      *qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
       ret = true;
     } else if (strcmp(str, "qtm-grpc") == 0) {
       *qc_type = SQC_RPC_SCHED_QC_TYPE_QTM_GRPC;
@@ -107,6 +107,9 @@ sqc_rpc_sched_qc_type_from_string(const char *str, sqc_rpc_sched_qc_type_t *qc_t
       ret = true;
     } else if (strcmp(str, "a-oqtopusrest-both-token") == 0) {
       *qc_type = SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN;
+      ret = true;
+    } else if (strcmp(str, "slurm-rest-user-token") == 0) {
+      *qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN;
       ret = true;
     } else if (strcmp(str, "dummy-parallel") == 0) {
       *qc_type = SQC_RPC_SCHED_QC_TYPE_DUMMY_PARALLEL;
@@ -145,8 +148,8 @@ sqc_rpc_sched_qc_type_to_string(sqc_rpc_sched_qc_type_t qc_type) {
     case SQC_RPC_SCHED_QC_TYPE_IBM_REST: {
       return "ibm-rest";
     }
-    case SQC_RPC_SCHED_QC_TYPE_SLURM_REST: {
-      return "slurm-rest";
+    case SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN: {
+      return "slurm-rest-system-token";
     }
     case SQC_RPC_SCHED_QC_TYPE_QTM_GRPC: {
       return "qtm-grpc";
@@ -166,6 +169,9 @@ sqc_rpc_sched_qc_type_to_string(sqc_rpc_sched_qc_type_t qc_type) {
     case SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN: {
       return "a-oqtopusrest-both-token";
     }
+    case SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN: {
+      return "slurm-rest-user-token";
+    }
     case SQC_RPC_SCHED_QC_TYPE_DUMMY_PARALLEL: {
       return "dummy-parallel";
     }
@@ -174,6 +180,24 @@ sqc_rpc_sched_qc_type_to_string(sqc_rpc_sched_qc_type_t qc_type) {
     }
     default: {
       return "?";
+    }
+  }
+}
+
+
+//
+// Return true if jobs of 'qc_type' may run with a user token.
+//
+bool
+sqc_rpc_sched_qc_type_uses_user_token(sqc_rpc_sched_qc_type_t qc_type) {
+  switch (qc_type) {
+    case SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_USER_TOKEN:
+    case SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN:
+    case SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN: {
+      return true;
+    }
+    default: {
+      return false;
     }
   }
 }

@@ -123,7 +123,7 @@ Result<std::unique_ptr<QuantumSystem>> IbmDaccBackend::ConnectSystem(const Opera
     ClientOptions options;
     options.endpoint = baseUrl_;
     options.auth = settings_.auth;
-    options.apiKey = ctx.credentials.token.empty() ? settings_.apiKey : ctx.credentials.token;
+    options.apiKey = ctx.credentials.token;
     options.serviceCrn = settings_.serviceCrn;
     options.iamEndpoint = settings_.iamEndpoint;
     options.requestTimeoutSecs = settings_.requestTimeoutSecs;

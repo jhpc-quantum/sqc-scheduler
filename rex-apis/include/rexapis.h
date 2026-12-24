@@ -130,7 +130,7 @@ typedef struct {
 ///
 /// @details Initialize with REXAPIS_SUBMIT_REQUEST_INIT. circuit_fmt is used by IBM DACC and Slurm
 /// (Slurm accepts only REXAPIS_CIRCUIT_FMT_JSON); transpiler is used only by IBM DACC;
-/// remark is not used by the current QC types.
+/// remark is not used by the current QC types; account is used only by Slurm.
 ///
 typedef struct {
   const char *qprogram;         ///< A quantum program (format depends on the QC); required.
@@ -138,10 +138,11 @@ typedef struct {
   uint32_t shots;               ///< A number of shots.
   uint32_t transpiler;          ///< A transpiler setting (REXAPIS_TRANSPILER_*).
   const char *remark;           ///< A free text; NULL is treated as empty.
+  const char *account;          ///< A Slurm account; not sent if NULL or empty.
 } rexapis_submit_request_t;
 
 /// @brief   Initializer of rexapis_submit_request_t.
-#define REXAPIS_SUBMIT_REQUEST_INIT { NULL, REXAPIS_CIRCUIT_FMT_UNKNOW, 0, REXAPIS_TRANSPILER_UNKNOW, NULL }
+#define REXAPIS_SUBMIT_REQUEST_INIT { NULL, REXAPIS_CIRCUIT_FMT_UNKNOW, 0, REXAPIS_TRANSPILER_UNKNOW, NULL, NULL }
 
 ///
 /// @brief   Error details.

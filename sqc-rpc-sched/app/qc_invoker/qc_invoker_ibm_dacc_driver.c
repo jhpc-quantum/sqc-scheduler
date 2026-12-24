@@ -5,7 +5,7 @@
 #include "qc_invoker_rexapis.h"
 
 #define IBM_DACC_REST_BASE_URL "ibm-dacc-dummy-url"
-#define IBM_DACC_REST_TOKEN "" // empty uses kApiKey in ibm_dacc_config.hpp
+#define IBM_DACC_REST_TOKEN "" // IBM Cloud API key
 #define IBM_DACC_REST_POLLING_INTERVAL 5000 // msec
 #define IBM_DACC_REST_MAX_POLLING_COUNT 720 // 1 hour
 #define IBM_DACC_REST_MAX_PARALLEL_JOBS 1

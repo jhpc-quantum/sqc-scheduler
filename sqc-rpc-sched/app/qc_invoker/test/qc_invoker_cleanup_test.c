@@ -100,7 +100,8 @@ void test_qc_invoker_cleanup_oqtopus_slurm(void) {
     SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_SYSTEM_TOKEN,
     SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_USER_TOKEN,
     SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN,
-    SQC_RPC_SCHED_QC_TYPE_SLURM_REST,
+    SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
+    SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN,
   };
 
   for (size_t i = 0; i < sizeof(qc_types) / sizeof(qc_types[0]); i++) {
@@ -138,7 +139,7 @@ void test_negative_qc_invoker_cleanup_ibm_dacc_cancel_fails(void) {
 void test_negative_qc_invoker_cleanup_oqtopus_slurm_cancel_fails(void) {
   s_stub_cancel_ret = REXAPIS_RESULT_RUNTIME_ERROR;
   s_assert_cleanup(SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_SYSTEM_TOKEN, QC_INVOKER_CLEANUP_TIMED_OUT, "C");
-  s_assert_cleanup(SQC_RPC_SCHED_QC_TYPE_SLURM_REST, QC_INVOKER_CLEANUP_TIMED_OUT, "C");
+  s_assert_cleanup(SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN, QC_INVOKER_CLEANUP_TIMED_OUT, "C");
 }
 
 void test_negative_qc_invoker_cleanup_unknown_reason(void) {
@@ -146,7 +147,7 @@ void test_negative_qc_invoker_cleanup_unknown_reason(void) {
       (qc_invoker_cleanup_reason_t) (QC_INVOKER_CLEANUP_CANCEL_FAILED + 1);
 
   s_assert_cleanup(SQC_RPC_SCHED_QC_TYPE_IBM_DACC, reason, "");
-  s_assert_cleanup(SQC_RPC_SCHED_QC_TYPE_SLURM_REST, reason, "");
+  s_assert_cleanup(SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN, reason, "");
 }
 
 void test_negative_qc_invoker_cleanup_no_job(void) {

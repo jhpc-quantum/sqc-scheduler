@@ -53,8 +53,7 @@ s_dbmgr_job_info_record_create(const char *user_id, const char *group_id, const 
              user_id != NULL && IS_VALID_STRING(user_id) == true &&
              group_id != NULL && IS_VALID_STRING(group_id) == true &&
              priority <= SQC_RPC_SCHED_MAX_PRIORITY &&
-             qprogram != NULL && IS_VALID_STRING(qprogram) == true &&
-             remark != NULL && IS_VALID_STRING(remark) == true)) {
+             qprogram != NULL && IS_VALID_STRING(qprogram) == true)) {
     user_id_len = strlen(user_id);
     if (user_id_len > (SQC_RPC_SCHED_USER_ID_MAX_SIZE)) {
       return SQC_RESULT_TOO_LONG;
@@ -70,7 +69,8 @@ s_dbmgr_job_info_record_create(const char *user_id, const char *group_id, const 
       return SQC_RESULT_INVALID_ARGS;
     }
 
-    remark_len = strlen(remark);
+    // remark is optional
+    remark_len = (remark != NULL) ? strlen(remark) : 0;
     if (remark_len > (SQC_RPC_SCHED_REMARK_MAX_SIZE)) {
       return SQC_RESULT_INVALID_ARGS;
     }
@@ -124,7 +124,9 @@ s_dbmgr_job_info_record_create(const char *user_id, const char *group_id, const 
 
       (*ji_ptr)->transpiler = transpiler;
 
-      memcpy((*ji_ptr)->remark, remark, remark_len);
+      if (remark_len > 0) {
+        memcpy((*ji_ptr)->remark, remark, remark_len);
+      }
       (*ji_ptr)->remark[remark_len] = '\0';
       (*ji_ptr)->remark_len = remark_len;
 
@@ -133,6 +135,8 @@ s_dbmgr_job_info_record_create(const char *user_id, const char *group_id, const 
 
       (*ji_ptr)->exec_time_estimate_msec = 0;
       (*ji_ptr)->exec_time_msec = 0;
+
+      (*ji_ptr)->preempted_count = 0;
 
       if (user_token_len > 0) {
         memcpy((*ji_ptr)->user_token, user_token, user_token_len);
@@ -645,8 +649,7 @@ s_dbmgr_job_info_initialize(void) {
   }
 
   qc_type = sqc_rpc_sched_conf_get_qc_type();
-  if (qc_type == SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_USER_TOKEN ||
-      qc_type == SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN) {
+  if (sqc_rpc_sched_qc_type_uses_user_token(qc_type) == true) {
     sqc_msg_info("Excluded from job info deserialization: qc-type=%d (%s)\n",
                  (int) qc_type, sqc_rpc_sched_qc_type_to_string(qc_type));
   } else {
@@ -1235,10 +1238,12 @@ dbmgr_set_job_status_preempting(const dbmgr_job_info_t ji_ptr) {
     {
       if (s_dbmgr_is_state_transition_possible(ji_ptr, SQC_RPC_SCHED_JOB_STATUS_PREEMPTING) == true) {
         ji_ptr->status = SQC_RPC_SCHED_JOB_STATUS_PREEMPTING;
+        ji_ptr->preempted_count++;
         ji_ptr->update_time = sqc_chrono_now();
 
         // Update DB
-        (void)dbmgr_db_job_info_update_preempting_status(ji_ptr->job_id, ji_ptr->update_time);
+        (void)dbmgr_db_job_info_update_preempting_status(ji_ptr->job_id, ji_ptr->preempted_count,
+                                                         ji_ptr->update_time);
 
         rc = SQC_RESULT_OK;
       } else {
@@ -1758,6 +1763,22 @@ dbmgr_ji_set_exec_time_msec(dbmgr_job_info_t ji_ptr, uint64_t exec_time_msec) {
       (void)dbmgr_db_job_info_update_exec_time_msec(ji_ptr->job_id,
                                                     ji_ptr->exec_time_msec,
                                                     ji_ptr->update_time);
+    }
+    s_dbmgr_job_info_record_unlock(ji_ptr);
+
+    return SQC_RESULT_OK;
+  } else {
+    return SQC_RESULT_INVALID_ARGS;
+  }
+}
+
+
+sqc_result_t
+dbmgr_ji_get_preempted_count(const dbmgr_job_info_t ji_ptr, uint32_t *preempted_count) {
+  if (likely(ji_ptr != NULL && preempted_count != NULL)) {
+    s_dbmgr_job_info_record_rlock(ji_ptr);
+    {
+      *preempted_count = ji_ptr->preempted_count;
     }
     s_dbmgr_job_info_record_unlock(ji_ptr);
 

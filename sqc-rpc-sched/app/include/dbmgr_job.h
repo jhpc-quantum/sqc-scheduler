@@ -149,6 +149,18 @@ dbmgr_ji_get_exec_time_msec(const dbmgr_job_info_t ji_ptr,
 sqc_result_t
 dbmgr_ji_set_exec_time_msec(dbmgr_job_info_t ji_ptr, uint64_t exec_time_msec);
 
+///
+/// @brief   Get how many times the job has moved from RUNNING to PREEMPTING.
+///
+/// @param[in]     ji_ptr           A job.
+/// @param[out]    preempted_count  A number of preemptions.
+///
+/// @retval SQC_RESULT_OK            Succeeded.
+/// @retval SQC_RESULT_INVALID_ARGS  Failed, ji_ptr or preempted_count is NULL.
+///
+sqc_result_t
+dbmgr_ji_get_preempted_count(const dbmgr_job_info_t ji_ptr, uint32_t *preempted_count);
+
 sqc_result_t
 dbmgr_ji_get_created_time(const dbmgr_job_info_t ji_ptr, sqc_chrono_t *created_time);
 

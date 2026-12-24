@@ -42,6 +42,7 @@ set(ADAPTERS_SOURCE_FILES
     adapters/nlohmann/json_nlohmann.cpp
     adapters/libzippp/archive_libzippp.cpp
     adapters/minio/object_store_minio.cpp
+    adapters/libuuid/uuid_libuuid.cpp
 )
 add_library(rexapis_adapters STATIC ${ADAPTERS_SOURCE_FILES})
 target_compile_definitions(rexapis_adapters PRIVATE REXAPIS_VERSION="${PROJECT_VERSION}")
@@ -54,6 +55,7 @@ target_link_libraries(rexapis_adapters
                         nlohmann_json::nlohmann_json
                         libzippp::libzippp
                         miniocpp::miniocpp
+                        PkgConfig::UUID
 )
 
 # QC backends built on core ports (not installed)

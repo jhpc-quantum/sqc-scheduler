@@ -152,7 +152,8 @@ where `dummy` is type of QC, `/tmp/sample.qasm` is a path to a program file,
 `qasm` is format type of the program file, `2` is priority of the job and `1000` is
 the number of shots, respectively.
 The QC type must be the same as the one given to `sqc_rpc_sched`.
-`slurm-rest` accepts only the `json` format.
+`slurm-rest-system-token` and `slurm-rest-user-token` accept only the `json` format.
+`slurm-rest-user-token` requires a user token (see below) and a group other than `default`.
 
 If you are using a user token for QC authentication, set environment variable.
 ```

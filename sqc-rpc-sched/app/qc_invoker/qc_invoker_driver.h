@@ -30,6 +30,7 @@ struct qc_invoker_job {
   sqc_rpc_sched_transpiler_t transpiler;    ///< A transpiler.
   char *remark;                             ///< A remark.
   char *token;                              ///< An API token, or NULL if the driver uses none.
+  char *account;                            ///< An account charged on the QC, or NULL if the driver uses none.
   char *qc_job_id;                          ///< A QC job ID after submission, or NULL.
 };
 
@@ -51,6 +52,8 @@ struct qc_invoker_driver {
   void (*finalize)(sqc_rpc_sched_qc_type_t qc_type);
   /// Set job->token from the job info (read only). NULL if the driver uses no token.
   sqc_result_t (*select_token)(const dbmgr_job_info_t ji_ptr, qc_invoker_job_t *job);
+  /// Set job->account from the job info (read only). NULL if the driver uses no account.
+  sqc_result_t (*select_account)(const dbmgr_job_info_t ji_ptr, qc_invoker_job_t *job);
   /// Submit a job and set job->qc_job_id (may stay NULL).
   sqc_result_t (*submit)(qc_invoker_job_t *job);
   /// Get the job status once.
@@ -78,7 +81,7 @@ const qc_invoker_driver_t *
 qc_invoker_get_driver(sqc_rpc_sched_qc_type_t qc_type);
 
 ///
-/// @brief   Get the Slurm REST driver.
+/// @brief   Get the Slurm REST driver (system and user token types).
 ///
 /// @return  The driver.
 ///

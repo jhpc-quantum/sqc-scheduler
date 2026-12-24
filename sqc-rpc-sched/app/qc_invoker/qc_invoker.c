@@ -85,6 +85,13 @@ s_qc_invoker_job_setup(const dbmgr_job_info_t ji_ptr, qc_invoker_job_t *job) {
     }
   }
 
+  if (job->driver->select_account != NULL) {
+    rc = job->driver->select_account(ji_ptr, job);
+    if (rc != SQC_RESULT_OK) {
+      return rc;
+    }
+  }
+
   return SQC_RESULT_OK;
 }
 
@@ -147,6 +154,7 @@ qc_invoker_job_destroy(qc_invoker_job_t *job) {
   free(job->qprogram);
   free(job->remark);
   free(job->token);
+  free(job->account);
   free(job->qc_job_id);
   free(job);
 }

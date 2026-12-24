@@ -967,7 +967,7 @@ void test_dbmgr_db_job_info_insert_record(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const size_t remark_len = strlen(remark);
@@ -1062,7 +1062,7 @@ void test_dbmgr_db_job_info_select_all(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const size_t remark_len = strlen(remark);
@@ -1161,7 +1161,7 @@ void test_dbmgr_db_job_info_deserialize_all(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const size_t remark_len = strlen(remark);
@@ -1255,6 +1255,63 @@ void test_dbmgr_db_job_info_deserialize_all(void) {
   }
 }
 
+void test_dbmgr_db_job_info_deserialize_all_without_remark(void) {
+  sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
+  const char *job_ids[] = {"test-job-empty", "test-job-null"};
+  const char *remarks[] = {"", NULL};
+  const size_t n_jobs = sizeof(job_ids) / sizeof(job_ids[0]);
+  const int64_t created_time = 1736474012;
+  sqc_hashmap_t actual_job_info_hashmap = NULL;
+  dbmgr_job_info_t actual_ji_ptrs[] = {NULL, NULL};
+
+  // initialize
+  {
+    rc = s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_NOT_NULL(sqc_rpc_sched_db);
+
+    rc = sqc_hashmap_create(&actual_job_info_hashmap, SQC_HASHMAP_TYPE_STRING, NULL);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // create records
+  for (size_t i = 0; i < n_jobs; i++) {
+    rc = s_dbmgr_db_job_info_insert_record(job_ids[i], "test-user", "test-group",
+                                           5, SQC_RPC_SCHED_JOB_STATUS_UNKNOWN,
+                                           "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR, 30000,
+                                           SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
+                                           SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                                           remarks[i], created_time,
+                                           created_time);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+  }
+
+  // job_info_deserialize_all
+  rc = s_dbmgr_db_job_info_deserialize_all(&actual_job_info_hashmap);
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+
+  for (size_t i = 0; i < n_jobs; i++) {
+    rc = sqc_hashmap_find(&actual_job_info_hashmap, (void *) job_ids[i], (void **) &actual_ji_ptrs[i]);
+    TEST_ASSERT_EQUAL(SQC_RESULT_OK, rc);
+    TEST_ASSERT_EQUAL_STRING("", actual_ji_ptrs[i]->remark);
+    TEST_ASSERT_EQUAL(0, actual_ji_ptrs[i]->remark_len);
+  }
+
+  // finalize
+  {
+    s_dbmgr_db_finalize();
+    TEST_ASSERT_NULL(sqc_rpc_sched_db);
+
+    sqc_hashmap_destroy(&actual_job_info_hashmap, true);
+    actual_job_info_hashmap = NULL;
+
+    for (size_t i = 0; i < n_jobs; i++) {
+      s_dbmgr_job_info_destroy(actual_ji_ptrs[i]);
+      actual_ji_ptrs[i] = NULL;
+    }
+  }
+}
+
 void test_dbmgr_db_job_info_create_destroy(void) {
   sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
   const char *job_id = "test-job";
@@ -1271,7 +1328,7 @@ void test_dbmgr_db_job_info_create_destroy(void) {
   const size_t qprogram_len = strlen(qprogram);
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const size_t remark_len = strlen(remark);
@@ -1279,6 +1336,7 @@ void test_dbmgr_db_job_info_create_destroy(void) {
   const size_t result_len = strlen(result);
   const uint64_t exec_time_estimate_msec = 123456789;
   const uint64_t exec_time_msec = 987654321;
+  const uint32_t preempted_count = 3;
   const int64_t created_time = 1736474012;
   const int64_t queued_time = 1736500222;
   const int64_t running_time = 1736500399;
@@ -1295,6 +1353,7 @@ void test_dbmgr_db_job_info_create_destroy(void) {
                                          qc_job_id, qprogram, circuit_fmt, shots, qc_type,
                                          transpiler, remark, result,
                                          exec_time_estimate_msec, exec_time_msec,
+                                         preempted_count,
                                          created_time, queued_time, running_time,
                                          done_time, cancelled_time, error_time,
                                          deleted_time, update_time, &actual_ji_ptr);
@@ -1326,6 +1385,7 @@ void test_dbmgr_db_job_info_create_destroy(void) {
     }
     TEST_ASSERT_EQUAL(exec_time_estimate_msec, actual_ji_ptr->exec_time_estimate_msec);
     TEST_ASSERT_EQUAL(exec_time_msec, actual_ji_ptr->exec_time_msec);
+    TEST_ASSERT_EQUAL(preempted_count, actual_ji_ptr->preempted_count);
     TEST_ASSERT_EQUAL(created_time, actual_ji_ptr->created_time);
     TEST_ASSERT_EQUAL(queued_time, actual_ji_ptr->queued_time);
     TEST_ASSERT_EQUAL(running_time, actual_ji_ptr->running_time);
@@ -1353,7 +1413,7 @@ void test_dbmgr_db_job_info_clear_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1424,7 +1484,7 @@ void test_dbmgr_db_job_info_update_queued_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1494,7 +1554,7 @@ void test_dbmgr_db_job_info_update_running_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1564,7 +1624,7 @@ void test_dbmgr_db_job_info_update_done_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1634,7 +1694,7 @@ void test_dbmgr_db_job_info_update_cancelled_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1704,7 +1764,7 @@ void test_dbmgr_db_job_info_update_error_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1774,7 +1834,7 @@ void test_dbmgr_db_job_info_update_deleted_status(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1845,7 +1905,7 @@ void test_dbmgr_db_job_info_update_qc_job_id(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const int64_t created_time = 1736474012;
@@ -1911,7 +1971,7 @@ void test_dbmgr_db_job_info_update_result(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const char *result = "test-result";
@@ -1978,7 +2038,7 @@ void test_dbmgr_db_job_info_update_exec_time_estimate_msec(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const uint64_t exec_time_estimate_msec = 123456789;
@@ -2045,7 +2105,7 @@ void test_dbmgr_db_job_info_update_exec_time_msec(void) {
   const char *qprogram = "test-qprogram-data";
   const sqc_rpc_sched_circuit_fmt_t circuit_fmt = SQC_RPC_SCHED_CIRCUIT_FMT_QIR;
   const size_t shots = 30000;
-  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST;
+  const sqc_rpc_sched_qc_type_t qc_type = SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   const sqc_rpc_sched_transpiler_t transpiler = SQC_RPC_SCHED_TRANSPILER_NORMAL;
   const char *remark = "test-remark-data";
   const uint64_t exec_time_msec = 987654321;
@@ -2100,6 +2160,40 @@ void test_dbmgr_db_job_info_update_exec_time_msec(void) {
     s_dbmgr_job_info_destroy(actual_ji_ptr);
     actual_ji_ptr = NULL;
   }
+}
+
+/* preempted_count is written with the PREEMPTING status and read back */
+void test_dbmgr_db_job_info_update_preempting_status(void) {
+  const char *job_id = "test-job";
+  const int64_t created_time = 1736474012;
+  const int64_t update_time = 1736832113;
+  dbmgr_job_info_t actual_ji_ptr = NULL;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_db_initialize(SQC_RPC_SCHED_UT_DB_FILE));
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK,
+                    s_dbmgr_db_job_info_insert_record(job_id, "test-user", "test-group", 5,
+                                                      SQC_RPC_SCHED_JOB_STATUS_RUNNING,
+                                                      "test-qprogram-data", SQC_RPC_SCHED_CIRCUIT_FMT_QIR,
+                                                      30000, SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN,
+                                                      SQC_RPC_SCHED_TRANSPILER_NORMAL,
+                                                      "test-remark-data", created_time, created_time));
+
+  // a new record starts with 0
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_db_job_info_select(job_id, &actual_ji_ptr));
+  TEST_ASSERT_EQUAL(0, actual_ji_ptr->preempted_count);
+  s_dbmgr_job_info_destroy(actual_ji_ptr);
+  actual_ji_ptr = NULL;
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_db_job_info_update_preempting_status(job_id, 2, update_time));
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, s_dbmgr_db_job_info_select(job_id, &actual_ji_ptr));
+  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_PREEMPTING, actual_ji_ptr->status);
+  TEST_ASSERT_EQUAL(2, actual_ji_ptr->preempted_count);
+  TEST_ASSERT_EQUAL(update_time, actual_ji_ptr->update_time);
+
+  s_dbmgr_db_finalize();
+  s_dbmgr_job_info_destroy(actual_ji_ptr);
 }
 
 void test_dbmgr_db_weight_info_select_all(void) {

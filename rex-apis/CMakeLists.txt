@@ -34,6 +34,10 @@ find_package(libzippp CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(CURL CONFIG REQUIRED)
 
+# libuuid (util-linux) is a system package, not from vcpkg
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(UUID REQUIRED IMPORTED_TARGET uuid)
+
 # IBM DACC backend; quantum-system-client is installed separately
 option(REXAPIS_WITH_IBM_DACC "Build the IBM DACC backend with quantum-system-client" OFF)
 if(REXAPIS_WITH_IBM_DACC)

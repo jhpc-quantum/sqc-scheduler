@@ -42,6 +42,17 @@ public:
     /// @return  Object content, or ErrorCode::kTransport (without stage).
     ///
     virtual Result<std::string> Fetch(const std::string& bucket, const std::string& object) = 0;
+
+    ///
+    /// @brief   Store a whole object from memory, replacing any object of the same name.
+    ///
+    /// @param[in]     bucket     A bucket name.
+    /// @param[in]     object     An object name.
+    /// @param[in]     content    Object content.
+    ///
+    /// @return  Unit, or ErrorCode::kTransport (without stage).
+    ///
+    virtual Result<Unit> Put(const std::string& bucket, const std::string& object, const std::string& content) = 0;
 };
 
 ///

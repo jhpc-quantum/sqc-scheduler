@@ -31,11 +31,13 @@ namespace rexapis::slurm {
 ///                             appended last to environment ("NAME=value").
 /// @param[in]     script       A job script.
 /// @param[in]     resourceReq  Resources requested by the user for the job.
+/// @param[in]     account      Slurm account of the job, given by the caller of the API; not sent if empty.
 ///
 /// @return  {"job": {...}} as JSON text.
 ///
 std::string BuildSubmitBody(const SystemSettings& sysSettings, const std::vector<std::string>& jobEnv,
-                            std::string_view script, const ResourceRequest& resourceReq);
+                            std::string_view script, const ResourceRequest& resourceReq,
+                            std::string_view account = {});
 
 ///
 /// @brief   Build the submit API call (POST /job/submit).

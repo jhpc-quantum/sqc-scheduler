@@ -61,7 +61,8 @@ protected:
         SystemSettings sysSettings = rexapis::slurm::RccsCloudSettings();
         backend_ = std::make_unique<SlurmBackend>(
             kBaseUrl, rexapis::http::CreateDefaultClient({kTimeout, kProxyUrl}),
-            rexapis::object_store::CreateDefaultStore(sysSettings.storage), sysSettings);
+            sysSettings.storage ? rexapis::object_store::CreateDefaultStore(sysSettings.storage->connection) : nullptr,
+            sysSettings);
     }
 
     std::unique_ptr<SlurmBackend> backend_;

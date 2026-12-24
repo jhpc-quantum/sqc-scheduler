@@ -141,9 +141,9 @@ C API (src/capi)        rexapis_client_* / rexapis_submit_job / rexapis_get_job_
 Backends (src/backends) one Backend per QC; pre-processing, API calls, post-processing
   |                     <qc>_api: request builders and response parsers (ApiCallSpec)
 Core (src/core)         ports and helpers in standard C++ only
-  ^                     (Result/Error, http::Client, Json, archive, object_store)
+  ^                     (Result/Error, http::Client, Json, archive, object_store, uuid)
 Adapters (src/adapters) third-party implementations of the core ports
-                        (libcurl, nlohmann/json, libzippp, minio-cpp, quantum-system-client)
+                        (libcurl, nlohmann/json, libzippp, minio-cpp, libuuid, quantum-system-client)
 ```
 
 * One HTTP round trip is an `ApiCallSpec` (request, success statuses, parser), run by `Execute()`.
