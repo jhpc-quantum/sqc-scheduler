@@ -94,6 +94,8 @@ typedef struct dbmgr_job_info_record {
   uint64_t exec_time_estimate_msec;
   uint64_t exec_time_msec;
 
+  uint32_t preempted_count;  // RUNNING -> PREEMPTING transitions
+
   sqc_chrono_t created_time;
   sqc_chrono_t queued_time;
   sqc_chrono_t running_time;

@@ -1,5 +1,6 @@
 #include "sqc_apis.h"
 #include "sqc_rpc_sched_util.h"
+#include "sqc_rpc_sched_conv_enums.h"
 #include "dbmgr.h"
 
 #include "job_sched_scheduling_algo.h"
@@ -617,10 +618,9 @@ s_fair_share_sched_has_queued(uint8_t min_priority) {
  * - PREEMPTING jobs: QUEUED, then re-enqueued below with the QUEUED jobs
  *   (the QC job was cancelled by the cleanup before the start)
  * - RUNNING jobs: CANCELLED (execution was interrupted, can't be resumed)
- * - QUEUED jobs with one of the following qc_type: CANCELLED
+ * - QUEUED jobs with a qc_type that may use a user token: CANCELLED
  *   The user token isn't available after restart.
- *     - SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_USER_TOKEN
- *     - SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN
+ *   (see sqc_rpc_sched_qc_type_uses_user_token)
  * - other QUEUED jobs: re-enqueue, in creation order
  */
 static void
@@ -718,8 +718,7 @@ s_fair_share_sched_restore_jobs(void) {
 
           rc = dbmgr_ji_get_qc_type(ji_ptr_arr[i], &qc_type);
           if (rc == SQC_RESULT_OK &&
-              (qc_type == SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_USER_TOKEN ||
-               qc_type == SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN)) {
+              sqc_rpc_sched_qc_type_uses_user_token(qc_type) == true) {
             rc = dbmgr_ji_get_job_id(ji_ptr_arr[i], &job_id);
             if (rc == SQC_RESULT_OK) {
               sqc_msg_warning("User token unavailable after restart. Job cancelled: "

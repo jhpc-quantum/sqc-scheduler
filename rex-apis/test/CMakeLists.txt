@@ -14,6 +14,7 @@ set(REXAPIS_CORE_TEST_SOURCE_FILES
     core/http_multipart_test.cpp
     core/archive_test.cpp
     core/log_test.cpp
+    core/uuid_test.cpp
 )
 add_executable(rexapis-core-test ${REXAPIS_CORE_TEST_SOURCE_FILES})
 add_dependencies(rexapis-core-test GTest::gtest)

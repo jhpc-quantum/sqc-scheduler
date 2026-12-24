@@ -32,8 +32,8 @@ parse_qc_type(const std::string& qc_type_str, qc_type_t& qc_type) {
     qc_type = QC_TYPE_RQC_REST;
   } else if (qc_type_str == "ibm-rest") {
     qc_type = QC_TYPE_IBM_REST;
-  } else if (qc_type_str == "slurm-rest") {
-    qc_type = QC_TYPE_SLURM_REST;
+  } else if (qc_type_str == "slurm-rest-system-token") {
+    qc_type = QC_TYPE_SLURM_REST_SYSTEM_TOKEN;
   } else if (qc_type_str == "qtm-grpc") {
     qc_type = QC_TYPE_QTM_GRPC;
   } else if (qc_type_str == "qtm-sim-grpc") {
@@ -46,6 +46,8 @@ parse_qc_type(const std::string& qc_type_str, qc_type_t& qc_type) {
     qc_type = QC_TYPE_A_OQTOPUSREST_USER_TOKEN;
   } else if (qc_type_str == "a-oqtopusrest-both-token") {
     qc_type = QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN;
+  } else if (qc_type_str == "slurm-rest-user-token") {
+    qc_type = QC_TYPE_SLURM_REST_USER_TOKEN;
   } else if (qc_type_str == "dummy-parallel") {
     qc_type = QC_TYPE_DUMMY_PARALLEL;
   } else if (qc_type_str == "dummy") {

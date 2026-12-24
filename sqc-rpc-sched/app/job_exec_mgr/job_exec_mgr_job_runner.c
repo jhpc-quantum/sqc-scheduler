@@ -207,6 +207,7 @@ s_job_exec_mgr_preempt_qc_job(const dbmgr_job_info_t ji_ptr, const char *job_id,
                               qc_invoker_job_t *job, const char *qc_job_id,
                               qc_invoker_qc_status_t *qc_st, char **qc_status) {
   sqc_result_t rc;
+  uint32_t preempted_count = 0;
 
   // Fails if the job was cancelled or deleted; the cancel request is handled at the next poll
   rc = dbmgr_set_job_status_preempting(ji_ptr);
@@ -238,8 +239,9 @@ s_job_exec_mgr_preempt_qc_job(const dbmgr_job_info_t ji_ptr, const char *job_id,
     return JOB_EXEC_MGR_QC_WAIT_CANCELLED;
   }
 
-  sqc_msg_info("Job preempted: job_id=%s, qc_job_id=%s\n",
-               job_id, qc_job_id != NULL ? qc_job_id : "(none)");
+  (void)dbmgr_ji_get_preempted_count(ji_ptr, &preempted_count);
+  sqc_msg_info("Job preempted: job_id=%s, qc_job_id=%s, preempted_count=%u\n",
+               job_id, qc_job_id != NULL ? qc_job_id : "(none)", preempted_count);
 
   return JOB_EXEC_MGR_QC_WAIT_PREEMPTED;
 }

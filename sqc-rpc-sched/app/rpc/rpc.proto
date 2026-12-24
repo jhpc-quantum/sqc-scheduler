@@ -2,6 +2,8 @@ syntax = "proto2";
 
 //
 // Enumerated types.
+// Keep the names and values the same as sqc_rpc_sched_enums.h
+// (auth_method_t: rpc_auth_method.h).
 //
 enum user_role_t {
   USER_ROLE_TYPE_UNKNOWN = 0;
@@ -20,16 +22,22 @@ enum circuit_fmt_t {
   CIRCUIT_FMT_QASM = 1;
   CIRCUIT_FMT_QIR = 2;
   CIRCUIT_FMT_QPY = 3;
+  CIRCUIT_FMT_JSON = 4;
 }
 
 enum qc_type_t {
   QC_TYPE_UNKNOWN = 0;
-  QC_TYPE_RQC = 1;
+  QC_TYPE_RQC_REST = 1;
   QC_TYPE_IBM_REST = 2;
-  QC_TYPE_SLURM_REST = 3;
-  QC_TYPE_REIMEI_REST = 4;
-  QC_TYPE_REIMEI_SIMULATOR_REST = 5;
-  QC_TYPE_IBM_DIRECT_ACCESS_API = 6;
+  QC_TYPE_SLURM_REST_SYSTEM_TOKEN = 3;
+  QC_TYPE_QTM_GRPC = 4;
+  QC_TYPE_QTM_SIM_GRPC = 5;
+  QC_TYPE_IBM_DACC = 6;
+  QC_TYPE_A_OQTOPUSREST_SYSTEM_TOKEN = 7;
+  QC_TYPE_A_OQTOPUSREST_USER_TOKEN = 8;
+  QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN = 9;
+  QC_TYPE_SLURM_REST_USER_TOKEN = 10;
+  QC_TYPE_DUMMY_PARALLEL = 99998;
   QC_TYPE_DUMMY = 99999;
 }
 

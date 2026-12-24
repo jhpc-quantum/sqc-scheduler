@@ -83,7 +83,7 @@ s_handle_submit_job(const char* token, uint32_t priority, const char* qprogram, 
   static constexpr char log_prefix[] = "gRPC-SUBMIT_JOB";
 
   // Check arguments.
-  if (token == nullptr || qprogram == nullptr || remark == nullptr || *remark == '\0' || job_id == nullptr ||
+  if (token == nullptr || qprogram == nullptr || remark == nullptr || job_id == nullptr ||
       reply_msg == nullptr) {
     s_create_message_text(reply_msg, "Invalid arguments");
     msg_error_with_prefix(log_prefix, *reply_msg);

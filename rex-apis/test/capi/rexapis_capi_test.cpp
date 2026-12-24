@@ -84,6 +84,7 @@ TEST(CapiOptionsTest, OptionsInitializers) {
     ASSERT_EQ(0u, req.shots);
     ASSERT_EQ(static_cast<uint32_t>(REXAPIS_TRANSPILER_UNKNOW), req.transpiler);
     ASSERT_EQ(nullptr, req.remark);
+    ASSERT_EQ(nullptr, req.account);
 }
 
 TEST(CapiErrorTest, DestroyAcceptsNull) {

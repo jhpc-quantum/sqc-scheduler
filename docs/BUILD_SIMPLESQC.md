@@ -4,7 +4,7 @@
 ### Ubuntu 24.04/26.04
 
 ```
-$ sudo apt install build-essential cmake libtool pkg-config libssl-dev autoconf
+$ sudo apt install build-essential cmake libtool pkg-config libssl-dev uuid-dev autoconf
 ```
 
 ### Rocky Linux 10.2

@@ -15,7 +15,7 @@ int main(void) {
     uint32_t qc_type = REXAPIS_QC_TYPE_IBM_DACC;
     // Endpoint URL of the Quantum System API
     const char base_url[] = "";
-    // IBM Cloud API key; empty uses kApiKey in ibm_dacc_config.hpp
+    // IBM Cloud API key
     const char token[] = "";
     const char qprogram[] =
         "OPENQASM 3.0; include 'stdgates.inc'; qubit[2] qubits; bit[2] bits; "

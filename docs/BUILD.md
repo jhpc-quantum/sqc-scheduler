@@ -7,7 +7,7 @@ See [Build SQC Scheduler Manually](BUILD_MANUAL.md) for the steps the build scri
 ### Ubuntu 24.04/26.04
 
 ```
-$ sudo apt install build-essential cmake libtool pkg-config libssl-dev libcurl4-openssl-dev zip unzip munge libmunge-dev libgmp-dev uuid-dev libsqlite3-dev sqlite3 nkf openssl
+$ sudo apt install build-essential cmake libtool pkg-config libssl-dev zip unzip munge libmunge-dev libgmp-dev uuid-dev libsqlite3-dev sqlite3 nkf openssl
 ```
 
 ### Rocky Linux 10.2
@@ -23,7 +23,9 @@ $ sudo dnf install cmake openssl openssl-devel perl perl-devel python3-devel nkf
 
 1.Set the connection settings of the QC to use
 
-For Slurm, set the system name (`rccs_cloud` or `roquo`), the URL and the token.
+For Slurm, set the system name (`rccs_cloud` or `roquo`), the URL, the token and the account.
+The token and the account are used only with `slurm-rest-system-token`.
+Leave `SLURM_REST_ACCOUNT` empty if the system does not need an account.
 ```
 $ vi sqc-rpc-sched/app/qc_invoker/qc_invoker_slurm_driver.c
 ```
@@ -31,6 +33,7 @@ $ vi sqc-rpc-sched/app/qc_invoker/qc_invoker_slurm_driver.c
 #define SLURM_REST_SYSTEM "dummy"
 #define SLURM_REST_BASE_URL "slurm-dummy-url"
 #define SLURM_REST_TOKEN "slurm-dummy-token"
+#define SLURM_REST_ACCOUNT "" // account of system token jobs; not sent if empty
 ```
 
 For OQTOPUS, set the URL and the token.
@@ -54,12 +57,11 @@ $ ./scripts/build-app-sqc-scheduler.sh
 
 2.Set the authentication, backend and S3 settings
 
-Set the following values. `kApiKey` is the IBM Cloud API key, which is used as the token.
+Set the following values.
 ```
 $ vi rex-apis/src/backends/ibm_dacc/ibm_dacc_config.hpp
 ```
 ```
-constexpr const char* kApiKey = "";
 constexpr const char* kServiceCrn = "";
 
 constexpr const char* kBackendName = "ibm_backend";
@@ -71,15 +73,15 @@ constexpr const char* kS3SecretKey = "";
 constexpr const char* kS3Bucket = "";
 ```
 
-3.Set the URL of IBM DACC
+3.Set the URL and the API key of IBM DACC
 
-Leave `IBM_DACC_REST_TOKEN` empty to use `kApiKey`. If it is set, it is used instead of `kApiKey`.
+`IBM_DACC_REST_TOKEN` is the IBM Cloud API key, required for the IAM authentication (default).
 ```
 $ vi sqc-rpc-sched/app/qc_invoker/qc_invoker_ibm_dacc_driver.c
 ```
 ```
 #define IBM_DACC_REST_BASE_URL "ibm-dacc-dummy-url"
-#define IBM_DACC_REST_TOKEN "" // empty uses kApiKey in ibm_dacc_config.hpp
+#define IBM_DACC_REST_TOKEN "" // IBM Cloud API key
 ```
 
 4.Build

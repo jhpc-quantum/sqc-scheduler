@@ -4,6 +4,7 @@
 ///
 
 #include <exception>
+#include <sstream>
 
 #include <miniocpp/client.h>
 
@@ -49,6 +50,30 @@ public:
                                  "object store: failed to get " + bucket + "/" + object + ": " + resp.Error().String());
             }
             return content;
+        } catch (const std::exception& e) {
+            return MakeError(ErrorCode::kTransport, "", std::string("object store: ") + e.what());
+        }
+    }
+
+    /// @copydoc rexapis::object_store::Store::Put
+    Result<Unit> Put(const std::string& bucket, const std::string& object, const std::string& content) override {
+        try {
+            minio::s3::BaseUrl baseUrl(options_.host, options_.https, options_.region);
+            minio::creds::StaticProvider provider(options_.accessKey, options_.secretKey);
+            minio::s3::Client client(baseUrl, &provider);
+
+            std::istringstream stream(content);
+            // Part size 0 lets minio-cpp choose it; small objects go in a single PUT
+            minio::s3::PutObjectArgs args(stream, static_cast<long>(content.size()), 0);
+            args.bucket = bucket;
+            args.object = object;
+
+            minio::s3::PutObjectResponse resp = client.PutObject(args);
+            if (!resp) {
+                return MakeError(ErrorCode::kTransport, "",
+                                 "object store: failed to put " + bucket + "/" + object + ": " + resp.Error().String());
+            }
+            return Unit{};
         } catch (const std::exception& e) {
             return MakeError(ErrorCode::kTransport, "", std::string("object store: ") + e.what());
         }

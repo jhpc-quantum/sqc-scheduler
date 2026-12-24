@@ -79,13 +79,17 @@ $ vi sqc-rpc-sched/app/sqc_rpc_client/Makefile.in
  DEP_LIBS       +=      $(DEP_APP_SQC_RPC_COMMON_LIB)
 ```
 
-4.Set the URL and token to use QC
+4.Set the connection settings of the QC to use
+
+See [Build](BUILD.md#build) for the values.
 ```
 $ vi sqc-rpc-sched/app/qc_invoker/qc_invoker_slurm_driver.c
 ```
 ```
+#define SLURM_REST_SYSTEM "dummy"
 #define SLURM_REST_BASE_URL "slurm-dummy-url"
 #define SLURM_REST_TOKEN "slurm-dummy-token"
+#define SLURM_REST_ACCOUNT "" // account of system token jobs; not sent if empty
 ```
 ```
 $ vi sqc-rpc-sched/app/qc_invoker/qc_invoker_oqtopus_driver.c

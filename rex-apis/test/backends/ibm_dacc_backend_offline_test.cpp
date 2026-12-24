@@ -165,7 +165,6 @@ std::string Key(ObjectKind kind) {
 Settings TestSettings() {
     Settings settings;
     settings.auth = Auth::kIam;
-    settings.apiKey = "SETTING-KEY";
     settings.serviceCrn = "crn:v1:test";
     settings.storage = StorageOptions{"https://s3", "us-east", "AK", "SK", "bucket", 600};
     settings.resultWaitTimeout = std::chrono::milliseconds(50);
@@ -209,7 +208,7 @@ protected:
     }
 
     FakeState state_;
-    OperationContext ctx_;
+    OperationContext ctx_{rexapis::Credentials{"TOKEN-KEY"}};
 };
 
 // ---- ibm_dacc_api ----
@@ -296,7 +295,7 @@ TEST_F(IbmDaccBackendOfflineTest, SubmitSuccess) {
     ASSERT_TRUE(id.ok()) << rexapis::ToString(id.error());
     EXPECT_EQ(*id, kJobId);
     EXPECT_EQ(state_.clientOptions->endpoint, kEndpoint);
-    EXPECT_EQ(state_.clientOptions->apiKey, "SETTING-KEY");
+    EXPECT_EQ(state_.clientOptions->apiKey, "TOKEN-KEY");
     EXPECT_TRUE(state_.objects.count(Key(ObjectKind::kInput)) == 1);
 
     auto job = Json::Parse(state_.submittedJob);
@@ -310,10 +309,13 @@ TEST_F(IbmDaccBackendOfflineTest, SubmitSuccess) {
               "https://s3/put/" + Key(ObjectKind::kResults));
 }
 
-TEST_F(IbmDaccBackendOfflineTest, SubmitUsesTokenAsApiKey) {
-    ctx_.credentials.token = "TOKEN-KEY";
-    ASSERT_TRUE(Make()->Submit(ctx_, QasmInput()).ok());
-    EXPECT_EQ(state_.clientOptions->apiKey, "TOKEN-KEY");
+TEST_F(IbmDaccBackendOfflineTest, SubmitWithoutTokenMakesNoCall) {
+    ctx_.credentials.token.clear();
+    auto id = Make()->Submit(ctx_, QasmInput());
+    ASSERT_FALSE(id.ok());
+    EXPECT_EQ(id.error().code, ErrorCode::kInvalidArgs);
+    EXPECT_EQ(id.error().stage, "submit");
+    EXPECT_TRUE(state_.calls.empty());
 }
 
 TEST_F(IbmDaccBackendOfflineTest, SubmitInvalidInputMakesNoCall) {
@@ -326,8 +328,7 @@ TEST_F(IbmDaccBackendOfflineTest, SubmitInvalidInputMakesNoCall) {
 }
 
 TEST_F(IbmDaccBackendOfflineTest, SubmitMissingSettingMakesNoCall) {
-    for (auto clear : {+[](Settings& s) { s.apiKey.clear(); },
-                       +[](Settings& s) { s.serviceCrn.clear(); },
+    for (auto clear : {+[](Settings& s) { s.serviceCrn.clear(); },
                        +[](Settings& s) { s.backendName.clear(); },
                        +[](Settings& s) { s.storage.bucket.clear(); },
                        +[](Settings& s) { s.storage.secretKey.clear(); }}) {
@@ -345,7 +346,7 @@ TEST_F(IbmDaccBackendOfflineTest, SubmitMissingSettingMakesNoCall) {
 TEST_F(IbmDaccBackendOfflineTest, SubmitWithoutAuthNeedsNoApiKey) {
     Settings settings = TestSettings();
     settings.auth = Auth::kNone;
-    settings.apiKey.clear();
+    ctx_.credentials.token.clear();
     settings.serviceCrn.clear();
     EXPECT_TRUE(Make(settings)->Submit(ctx_, QasmInput()).ok());
 }

@@ -574,6 +574,7 @@ void test_job_exec_mgr_preempt_jobs_requeues_job(void) {
   uint64_t group_total = s_group_exec_time_total_msec();
   uint64_t exec_time_msec = 1;
   size_t qc_job_id_len = 1;
+  uint32_t preempted_count = 0;
 
   s_use_long_wait_stubs();
   ji_ptr = s_start_low_priority_job();
@@ -592,6 +593,9 @@ void test_job_exec_mgr_preempt_jobs_requeues_job(void) {
   TEST_ASSERT_EQUAL(0, s_stub_cleanup_count);
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_qc_job_id_len(ji_ptr, &qc_job_id_len));
   TEST_ASSERT_EQUAL(0, qc_job_id_len);
+
+  TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_preempted_count(ji_ptr, &preempted_count));
+  TEST_ASSERT_EQUAL(1, preempted_count);
 
   // The preempted run is charged neither to the job nor to the group
   TEST_ASSERT_EQUAL(SQC_RESULT_OK, dbmgr_ji_get_exec_time_msec(ji_ptr, &exec_time_msec));
@@ -883,6 +887,11 @@ void test_negative_job_exec_mgr_run_job_unsupported_qc_type(void) {
 void test_negative_job_exec_mgr_run_job_oqtopus_user_token_missing(void) {
   TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_ERROR,
                     s_run_job(SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_USER_TOKEN, "remark", "", false));
+}
+
+void test_negative_job_exec_mgr_run_job_slurm_user_token_missing(void) {
+  TEST_ASSERT_EQUAL(SQC_RPC_SCHED_JOB_STATUS_ERROR,
+                    s_run_job(SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN, "remark", "", false));
 }
 
 void test_negative_job_exec_mgr_run_job_oqtopus_submit_fails(void) {

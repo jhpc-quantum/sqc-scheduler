@@ -222,14 +222,34 @@ Result<ParsedJobJson> ParseJobJson(const SystemSettings& sysSettings, std::strin
     return parsedJob;
 }
 
+std::string InputObjectName(const std::string& id, const std::string& format) {
+    return "inputs/" + id + "." + format;
+}
+
 std::vector<std::string> BuildJobEnv(const SystemSettings& sysSettings, const ParsedJobJson& parsedJob,
-                                     std::uint32_t shots) {
-    return {
+                                     std::uint32_t shots, const std::optional<std::string>& inputObject) {
+    std::vector<std::string> env = {
         "SQC_FORMAT=" + parsedJob.format,
         "SQC_SHOTS=" + std::to_string(shots),
-        "SQC_SOURCE=" + parsedJob.source,
-        "SQC_BUCKET_URL=" + sysSettings.bucketUrl,
+        // Exactly one of the input object name and the source
+        inputObject ? "SQC_INPUT_OBJECT=" + *inputObject : "SQC_SOURCE=" + parsedJob.source,
     };
+
+    // Without an object storage, the job keeps the result only in its working directory
+    if (!sysSettings.storage) {
+        return env;
+    }
+
+    const ObjectStorageSettings& storage = *sysSettings.storage;
+    const object_store::Options& conn = storage.connection;
+    env.push_back("SQC_OBJECT_STORAGE_ENDPOINT=" + std::string(conn.https ? "https://" : "http://") + conn.host);
+    env.push_back("SQC_OBJECT_STORAGE_REGION=" + conn.region);
+    env.push_back("SQC_OBJECT_STORAGE_BUCKET=" + storage.bucket);
+    // The job uses the same keys as rex-apis
+    env.push_back("SQC_OBJECT_STORAGE_ACCESS_KEY=" + conn.accessKey);
+    env.push_back("SQC_OBJECT_STORAGE_SECRET_KEY=" + conn.secretKey);
+
+    return env;
 }
 
 }  // namespace rexapis::slurm

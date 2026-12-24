@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -44,16 +45,34 @@ struct ParsedJobJson {
 Result<ParsedJobJson> ParseJobJson(const SystemSettings& sysSettings, std::string_view qprogram);
 
 ///
+/// @brief   Build the object name of an uploaded input.
+///
+/// @param[in]     id         A unique ID (e.g. a UUID).
+/// @param[in]     format     An accepted "program.format".
+///
+/// @return  "inputs/<id>.<format>".
+///
+std::string InputObjectName(const std::string& id, const std::string& format);
+
+///
 /// @brief   Build per-job environment variables for BuildSubmitBody's jobEnv.
 ///
-/// @param[in]     sysSettings  Settings of the target Slurm system (bucketUrl).
+/// @param[in]     sysSettings  Settings of the target Slurm system (storage).
 /// @param[in]     parsedJob    A parsed job.
 /// @param[in]     shots        Number of shots.
+/// @param[in]     inputObject  Object name of the uploaded input, or std::nullopt to pass the source itself.
 ///
-/// @return  SQC_FORMAT, SQC_SHOTS, SQC_SOURCE and SQC_BUCKET_URL as "NAME=value", in this order.
+/// @return  "NAME=value" in this order: SQC_FORMAT, SQC_SHOTS, SQC_INPUT_OBJECT if inputObject is set
+///          (else SQC_SOURCE), and if sysSettings.storage is set, SQC_OBJECT_STORAGE_ENDPOINT
+///          ("http(s)://host:port"), SQC_OBJECT_STORAGE_REGION, SQC_OBJECT_STORAGE_BUCKET,
+///          SQC_OBJECT_STORAGE_ACCESS_KEY and SQC_OBJECT_STORAGE_SECRET_KEY.
+///          The values are not checked; see HasRequiredObjectStorageValues().
+///
+/// @note    The result holds credentials; do not log it.
 ///
 std::vector<std::string> BuildJobEnv(const SystemSettings& sysSettings, const ParsedJobJson& parsedJob,
-                                     std::uint32_t shots);
+                                     std::uint32_t shots,
+                                     const std::optional<std::string>& inputObject = std::nullopt);
 
 }  // namespace rexapis::slurm
 

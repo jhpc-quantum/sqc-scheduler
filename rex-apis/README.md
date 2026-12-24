@@ -10,10 +10,13 @@ See [Architecture](../docs/ARCHITECTURE.md#rex-apis).
 
 ## Dependencies
 
-- [libcurl](https://curl.se/libcurl/)
-- [JSON for Modern C++](https://github.com/nlohmann/json)
-- [MinIO C++ Client SDK for Amazon S3 Compatible Cloud Storage](https://github.com/minio/minio-cpp)
-- [LIBZIPPP](https://github.com/ctabin/libzippp)
+| Library | Source | Package |
+|---|---|---|
+| [libcurl](https://curl.se/libcurl/) | vcpkg | `curl` |
+| [JSON for Modern C++](https://github.com/nlohmann/json) | vcpkg | `nlohmann-json` |
+| [MinIO C++ Client SDK for Amazon S3 Compatible Cloud Storage](https://github.com/minio/minio-cpp) | vcpkg | `minio-cpp` |
+| [LIBZIPPP](https://github.com/ctabin/libzippp) | vcpkg | `libzippp` |
+| [libuuid (util-linux)](https://github.com/util-linux/util-linux) | OS package | `uuid-dev` (Ubuntu), `libuuid-devel` (Rocky Linux) |
 
 ## Build
 

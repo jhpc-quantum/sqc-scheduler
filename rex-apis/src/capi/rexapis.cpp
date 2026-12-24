@@ -284,7 +284,12 @@ rexapis::Result<std::unique_ptr<rexapis::Backend>> CreateSlurmBackend(const rexa
     if (!sysSettings) {
         return std::move(sysSettings).error();
     }
-    auto store = rexapis::object_store::CreateDefaultStore(sysSettings->storage);
+
+    std::shared_ptr<rexapis::object_store::Store> store;  // none if the system has no object storage
+    if (sysSettings->storage) {
+        store = rexapis::object_store::CreateDefaultStore(sysSettings->storage->connection);
+    }
+
     return std::unique_ptr<rexapis::Backend>(std::make_unique<rexapis::slurm::SlurmBackend>(
         cli.baseUrl, rexapis::http::CreateDefaultClient(MakeClientOptions(cli.timeout)), std::move(store),
         std::move(*sysSettings)));
@@ -658,7 +663,7 @@ int rexapis_submit_job(rexapis_client_t *cli, const char *token, const rexapis_s
 
         rexapis::SubmitInput input{req->qprogram, req->circuit_fmt,
                                    req->shots, req->transpiler,
-                                   NullToEmpty(req->remark)};
+                                   NullToEmpty(req->remark), NullToEmpty(req->account)};
 
         auto backend = CreateBackend(*cli);
         if (!backend) {

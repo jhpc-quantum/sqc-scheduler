@@ -49,6 +49,7 @@
   "    result TEXT," \
   "    exec_time_estimate_msec INTEGER NOT NULL DEFAULT 0 CHECK (exec_time_estimate_msec >= 0)," \
   "    exec_time_msec INTEGER NOT NULL DEFAULT 0 CHECK (exec_time_msec >= 0)," \
+  "    preempted_count INTEGER NOT NULL DEFAULT 0 CHECK (preempted_count >= 0)," \
   "    created_time INTEGER NOT NULL DEFAULT 0," \
   "    queued_time INTEGER NOT NULL DEFAULT 0," \
   "    running_time INTEGER NOT NULL DEFAULT 0," \

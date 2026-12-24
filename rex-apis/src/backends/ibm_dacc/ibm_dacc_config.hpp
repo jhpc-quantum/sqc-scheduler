@@ -18,8 +18,6 @@ namespace rexapis::ibm_dacc {
 
 /// @brief   Authentication method.
 constexpr Auth kAuth = Auth::kIam;
-/// @brief   IBM Cloud API key; used when the call token is empty.
-constexpr const char* kApiKey = "";
 /// @brief   Service CRN.
 constexpr const char* kServiceCrn = "";
 /// @brief   IAM endpoint URL.
@@ -78,7 +76,6 @@ static_assert(kResultPollInterval.count() > 0 && kResultPollInterval <= kResultW
 ///
 struct Settings {
     Auth auth = kAuth;                          ///< Authentication method.
-    std::string apiKey = kApiKey;               ///< API key used when the token is empty.
     std::string serviceCrn = kServiceCrn;       ///< Service CRN.
     std::string iamEndpoint = kIamEndpoint;     ///< IAM endpoint URL.
     std::string backendName = kBackendName;     ///< Backend name.

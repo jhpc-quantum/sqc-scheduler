@@ -15,6 +15,7 @@ int main(void) {
     uint32_t qc_type = REXAPIS_QC_TYPE_SLURM_REST;
     const char base_url[] = "";
     const char token[] = "";
+    const char account[] = "";  // not sent if empty
     const char slurm_system[] = "rccs_cloud";
     const char qprogram[] = "{\n"
                             "  \"version\": 1,\n"
@@ -62,6 +63,7 @@ int main(void) {
     req.shots = shots;
     req.transpiler = transpiler;
     req.remark = remark;
+    req.account = account;
     ret = rexapis_submit_job(cli, NULL, &req, &qc_job_id, &err);
     if (ret == REXAPIS_RESULT_OK) {
         printf("rexapis_submit_job succeeded: %s\n", qc_job_id);

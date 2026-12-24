@@ -173,7 +173,8 @@ Result<std::string> ParseStatus(const http::Response& response, const std::strin
 }  // namespace
 
 std::string BuildSubmitBody(const SystemSettings& sysSettings, const std::vector<std::string>& jobEnv,
-                            std::string_view script, const ResourceRequest& resourceReq) {
+                            std::string_view script, const ResourceRequest& resourceReq,
+                            std::string_view account) {
     Json environment = Json::Array();
     for (const auto& variable : sysSettings.environment) {
         environment.PushBack(Json::String(variable));
@@ -195,8 +196,8 @@ std::string BuildSubmitBody(const SystemSettings& sysSettings, const std::vector
     job.Set("script", script);
 
     // Optional fields: sent only when set
-    if (!sysSettings.account.empty()) {
-        job.Set("account", std::string_view(sysSettings.account));
+    if (!account.empty()) {
+        job.Set("account", account);
     }
     if (!sysSettings.qos.empty()) {
         job.Set("qos", std::string_view(sysSettings.qos));

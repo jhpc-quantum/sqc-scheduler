@@ -9,13 +9,14 @@ static const uint32_t s_rexapis_qc_type_map[SQC_RPC_SCHED_QC_TYPE_NUM] = {
   [SQC_RPC_SCHED_QC_TYPE_UNKNOWN]                    = REXAPIS_QC_TYPE_UNKNOW,
   [SQC_RPC_SCHED_QC_TYPE_RQC_REST]                   = REXAPIS_QC_TYPE_RQC_REST,
   [SQC_RPC_SCHED_QC_TYPE_IBM_REST]                   = REXAPIS_QC_TYPE_IBM_REST,
-  [SQC_RPC_SCHED_QC_TYPE_SLURM_REST]                 = REXAPIS_QC_TYPE_SLURM_REST,
+  [SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN]    = REXAPIS_QC_TYPE_SLURM_REST,
   [SQC_RPC_SCHED_QC_TYPE_QTM_GRPC]                   = REXAPIS_QC_TYPE_QTM_GRPC,
   [SQC_RPC_SCHED_QC_TYPE_QTM_SIM_GRPC]               = REXAPIS_QC_TYPE_QTM_SIM_GRPC,
   [SQC_RPC_SCHED_QC_TYPE_IBM_DACC]                   = REXAPIS_QC_TYPE_IBM_DACC,
   [SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_SYSTEM_TOKEN] = REXAPIS_QC_TYPE_A_OQTOPUSREST_SYSTEM_TOKEN,
   [SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_USER_TOKEN]   = REXAPIS_QC_TYPE_A_OQTOPUSREST_USER_TOKEN,
-  [SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN]   = REXAPIS_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN
+  [SQC_RPC_SCHED_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN]   = REXAPIS_QC_TYPE_A_OQTOPUSREST_BOTH_TOKEN,
+  [SQC_RPC_SCHED_QC_TYPE_SLURM_REST_USER_TOKEN]      = REXAPIS_QC_TYPE_SLURM_REST
 };
 
 static const uint32_t s_rexapis_circuit_fmt_map[SQC_RPC_SCHED_CIRCUIT_FMT_JSON_NUM] = {
@@ -199,6 +200,7 @@ qc_invoker_rexapis_submit(qc_invoker_job_t *job) {
   submit_req.shots = (uint32_t) job->shots;
   submit_req.transpiler = s_to_rexapis_transpiler(job->transpiler);
   submit_req.remark = job->remark;
+  submit_req.account = job->account;
   ret = rexapis_submit_job(cli, job->token, &submit_req, &job->qc_job_id, &err);
   if (ret != REXAPIS_RESULT_OK) {
     // err->qc_job_id is set when a remote job may remain

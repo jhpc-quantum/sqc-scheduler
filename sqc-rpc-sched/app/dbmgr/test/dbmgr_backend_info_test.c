@@ -77,7 +77,7 @@ void test_s_dbmgr_backend_info_initialize_unused_qc_type(void) {
   char *info = NULL;
   sqc_chrono_t fetched_time = 0;
 
-  sqc_rpc_sched_conf_set_qc_type(SQC_RPC_SCHED_QC_TYPE_SLURM_REST);
+  sqc_rpc_sched_conf_set_qc_type(SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN);
 
   // The backend_info table is not required
   TEST_ASSERT_EQUAL(SQLITE_OK, sqlite3_open(SQC_RPC_SCHED_UT_DB_FILE, &db));
@@ -88,7 +88,7 @@ void test_s_dbmgr_backend_info_initialize_unused_qc_type(void) {
 
   TEST_ASSERT_NOT_NULL(backend_info_hashmap);
   TEST_ASSERT_EQUAL(SQC_RESULT_NOT_FOUND,
-                    dbmgr_bi_get(SQC_RPC_SCHED_QC_TYPE_SLURM_REST, UT_KIND_CFG, &info, &fetched_time));
+                    dbmgr_bi_get(SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN, UT_KIND_CFG, &info, &fetched_time));
   TEST_ASSERT_NULL(info);
 
   s_ut_finalize();

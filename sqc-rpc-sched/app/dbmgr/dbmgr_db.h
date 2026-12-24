@@ -101,7 +101,8 @@ dbmgr_db_job_info_update_running_status(const char *job_id, const int64_t runnin
                                         const int64_t update_time);
 
 sqc_result_t
-dbmgr_db_job_info_update_preempting_status(const char *job_id, const int64_t update_time);
+dbmgr_db_job_info_update_preempting_status(const char *job_id, const uint32_t preempted_count,
+                                           const int64_t update_time);
 
 sqc_result_t
 dbmgr_db_job_info_update_done_status(const char *job_id, const int64_t done_time,

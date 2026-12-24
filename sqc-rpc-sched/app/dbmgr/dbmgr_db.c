@@ -131,6 +131,7 @@
   "  job_info " \
   "SET" \
   "  status=?, " \
+  "  preempted_count=?, " \
   "  update_time=? " \
   "WHERE" \
   "  job_id=? "
@@ -494,6 +495,7 @@ s_dbmgr_job_info_create_from_db(const char *job_id, const char *user_id, const c
                                 sqc_rpc_sched_transpiler_t transpiler, const char *remark,
                                 const char *result,
                                 uint64_t exec_time_estimate_msec, uint64_t exec_time_msec,
+                                uint32_t preempted_count,
                                 const sqc_chrono_t created_time,
                                 const sqc_chrono_t queued_time, const sqc_chrono_t running_time,
                                 const sqc_chrono_t done_time, const sqc_chrono_t cancelled_time,
@@ -506,8 +508,7 @@ s_dbmgr_job_info_create_from_db(const char *job_id, const char *user_id, const c
              job_id != NULL && IS_VALID_STRING(job_id) == true &&
              user_id != NULL && IS_VALID_STRING(user_id) == true &&
              group_id != NULL && IS_VALID_STRING(group_id) == true &&
-             priority <= SQC_RPC_SCHED_MAX_PRIORITY &&
-             remark != NULL && IS_VALID_STRING(remark) == true)) {
+             priority <= SQC_RPC_SCHED_MAX_PRIORITY)) {
     *ji_ptr = (dbmgr_job_info_t) malloc(sizeof(dbmgr_job_info_record));
     if (*ji_ptr != NULL) {
       (*ji_ptr)->rwlck_ = NULL;
@@ -586,14 +587,19 @@ s_dbmgr_job_info_create_from_db(const char *job_id, const char *user_id, const c
 
       (*ji_ptr)->transpiler = transpiler;
 
-      remark_len = strlen(remark);
-      if (remark_len > (SQC_RPC_SCHED_REMARK_MAX_SIZE)) {
-        rc = SQC_RESULT_TOO_LONG;
-        goto error;
+      if (remark == NULL) {
+        (*ji_ptr)->remark[0] = '\0';
+        (*ji_ptr)->remark_len = 0;
+      } else {
+        remark_len = strlen(remark);
+        if (remark_len > (SQC_RPC_SCHED_REMARK_MAX_SIZE)) {
+          rc = SQC_RESULT_TOO_LONG;
+          goto error;
+        }
+        memcpy((*ji_ptr)->remark, remark, remark_len);
+        (*ji_ptr)->remark[remark_len] = '\0';
+        (*ji_ptr)->remark_len = remark_len;
       }
-      memcpy((*ji_ptr)->remark, remark, remark_len);
-      (*ji_ptr)->remark[remark_len] = '\0';
-      (*ji_ptr)->remark_len = remark_len;
 
       if (result == NULL) {
         (*ji_ptr)->result[0] = '\0';
@@ -615,6 +621,8 @@ s_dbmgr_job_info_create_from_db(const char *job_id, const char *user_id, const c
 
       (*ji_ptr)->exec_time_estimate_msec = exec_time_estimate_msec;
       (*ji_ptr)->exec_time_msec = exec_time_msec;
+
+      (*ji_ptr)->preempted_count = preempted_count;
 
       (*ji_ptr)->created_time = created_time;
 
@@ -1767,20 +1775,22 @@ s_dbmgr_db_job_info_select_all(dbmgr_job_info_t **ji_arr_ptr, int *count, size_t
       const unsigned char *result = sqlite3_column_text(stmt, 12);
       int64_t exec_time_estimate_msec = sqlite3_column_int64(stmt, 13);
       int64_t exec_time_msec = sqlite3_column_int64(stmt, 14);
-      int64_t created_time = sqlite3_column_int64(stmt, 15);
-      int64_t queued_time = sqlite3_column_int64(stmt, 16);
-      int64_t running_time = sqlite3_column_int64(stmt, 17);
-      int64_t done_time = sqlite3_column_int64(stmt, 18);
-      int64_t cancelled_time = sqlite3_column_int64(stmt, 19);
-      int64_t error_time = sqlite3_column_int64(stmt, 20);
-      int64_t deleted_time = sqlite3_column_int64(stmt, 21);
-      int64_t update_time = sqlite3_column_int64(stmt, 22);
+      int64_t preempted_count = sqlite3_column_int64(stmt, 15);
+      int64_t created_time = sqlite3_column_int64(stmt, 16);
+      int64_t queued_time = sqlite3_column_int64(stmt, 17);
+      int64_t running_time = sqlite3_column_int64(stmt, 18);
+      int64_t done_time = sqlite3_column_int64(stmt, 19);
+      int64_t cancelled_time = sqlite3_column_int64(stmt, 20);
+      int64_t error_time = sqlite3_column_int64(stmt, 21);
+      int64_t deleted_time = sqlite3_column_int64(stmt, 22);
+      int64_t update_time = sqlite3_column_int64(stmt, 23);
       rc = s_dbmgr_job_info_create_from_db((const char *)job_id, (const char *)user_id,
                                            (const char *)group_id, (uint8_t)priority, status,
                                            (const char *)qc_job_id, (const char *)qprogram,
                                            circuit_fmt, (size_t)shots, qc_type, transpiler,
                                            (const char *)remark, (const char *)result,
                                            (uint64_t)exec_time_estimate_msec, (uint64_t)exec_time_msec,
+                                           (uint32_t)preempted_count,
                                            created_time, queued_time, running_time,
                                            done_time, cancelled_time, error_time,
                                            deleted_time, update_time, &(*ji_arr_ptr)[*count]);
@@ -1842,20 +1852,22 @@ s_dbmgr_db_job_info_select(const char *target_job_id, dbmgr_job_info_t *ji_ptr) 
       const unsigned char *result = sqlite3_column_text(stmt, 12);
       int64_t exec_time_estimate_msec = sqlite3_column_int64(stmt, 13);
       int64_t exec_time_msec = sqlite3_column_int64(stmt, 14);
-      int64_t created_time = sqlite3_column_int64(stmt, 15);
-      int64_t queued_time = sqlite3_column_int64(stmt, 16);
-      int64_t running_time = sqlite3_column_int64(stmt, 17);
-      int64_t done_time = sqlite3_column_int64(stmt, 18);
-      int64_t cancelled_time = sqlite3_column_int64(stmt, 19);
-      int64_t error_time = sqlite3_column_int64(stmt, 20);
-      int64_t deleted_time = sqlite3_column_int64(stmt, 21);
-      int64_t update_time = sqlite3_column_int64(stmt, 22);
+      int64_t preempted_count = sqlite3_column_int64(stmt, 15);
+      int64_t created_time = sqlite3_column_int64(stmt, 16);
+      int64_t queued_time = sqlite3_column_int64(stmt, 17);
+      int64_t running_time = sqlite3_column_int64(stmt, 18);
+      int64_t done_time = sqlite3_column_int64(stmt, 19);
+      int64_t cancelled_time = sqlite3_column_int64(stmt, 20);
+      int64_t error_time = sqlite3_column_int64(stmt, 21);
+      int64_t deleted_time = sqlite3_column_int64(stmt, 22);
+      int64_t update_time = sqlite3_column_int64(stmt, 23);
       rc = s_dbmgr_job_info_create_from_db((const char *)job_id, (const char *)user_id,
                                            (const char *)group_id, (uint8_t)priority, status,
                                            (const char *)qc_job_id, (const char *)qprogram,
                                            circuit_fmt, (size_t)shots, qc_type, transpiler,
                                            (const char *)remark, (const char *)result,
                                            (uint64_t)exec_time_estimate_msec, (uint64_t)exec_time_msec,
+                                           (uint32_t)preempted_count,
                                            created_time, queued_time, running_time,
                                            done_time, cancelled_time, error_time,
                                            deleted_time, update_time, ji_ptr);
@@ -1934,20 +1946,22 @@ s_dbmgr_db_job_info_deserialize_all(sqc_hashmap_t *job_info_hashmap) {
       const unsigned char *result = sqlite3_column_text(stmt, 12);
       int64_t exec_time_estimate_msec = sqlite3_column_int64(stmt, 13);
       int64_t exec_time_msec = sqlite3_column_int64(stmt, 14);
-      int64_t created_time = sqlite3_column_int64(stmt, 15);
-      int64_t queued_time = sqlite3_column_int64(stmt, 16);
-      int64_t running_time = sqlite3_column_int64(stmt, 17);
-      int64_t done_time = sqlite3_column_int64(stmt, 18);
-      int64_t cancelled_time = sqlite3_column_int64(stmt, 19);
-      int64_t error_time = sqlite3_column_int64(stmt, 20);
-      int64_t deleted_time = sqlite3_column_int64(stmt, 21);
-      int64_t update_time = sqlite3_column_int64(stmt, 22);
+      int64_t preempted_count = sqlite3_column_int64(stmt, 15);
+      int64_t created_time = sqlite3_column_int64(stmt, 16);
+      int64_t queued_time = sqlite3_column_int64(stmt, 17);
+      int64_t running_time = sqlite3_column_int64(stmt, 18);
+      int64_t done_time = sqlite3_column_int64(stmt, 19);
+      int64_t cancelled_time = sqlite3_column_int64(stmt, 20);
+      int64_t error_time = sqlite3_column_int64(stmt, 21);
+      int64_t deleted_time = sqlite3_column_int64(stmt, 22);
+      int64_t update_time = sqlite3_column_int64(stmt, 23);
       rc = s_dbmgr_job_info_create_from_db((const char *)job_id, (const char *)user_id,
                                            (const char *)group_id, (uint8_t)priority, status,
                                            (const char *)qc_job_id, (const char *)qprogram,
                                            circuit_fmt, (size_t)shots, qc_type, transpiler,
                                            (const char *)remark, (const char *)result,
                                            (uint64_t)exec_time_estimate_msec, (uint64_t)exec_time_msec,
+                                           (uint32_t)preempted_count,
                                            created_time, queued_time, running_time,
                                            done_time, cancelled_time, error_time,
                                            deleted_time, update_time, &ji_ptr);
@@ -2109,7 +2123,8 @@ s_dbmgr_db_job_info_update_requeued_status(const char *job_id, const int64_t que
 
 
 static inline sqc_result_t
-s_dbmgr_db_job_info_update_preempting_status(const char *job_id, const int64_t update_time) {
+s_dbmgr_db_job_info_update_preempting_status(const char *job_id, const uint32_t preempted_count,
+                                             const int64_t update_time) {
   sqc_result_t rc = SQC_RESULT_ANY_FAILURES;
   int db_rc;
   sqlite3_stmt *stmt;
@@ -2118,8 +2133,9 @@ s_dbmgr_db_job_info_update_preempting_status(const char *job_id, const int64_t u
   {
     sqlite3_prepare_v2(sqc_rpc_sched_db, SQC_RPC_SCHED_DB_JOB_INFO_UPDATE_PREEMPTING_STATUS, -1, &stmt, NULL);
     sqlite3_bind_int(stmt, 1, SQC_RPC_SCHED_JOB_STATUS_PREEMPTING);
-    sqlite3_bind_int64(stmt, 2, update_time);
-    sqlite3_bind_text(stmt, 3, job_id, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(stmt, 2, (sqlite3_int64)preempted_count);
+    sqlite3_bind_int64(stmt, 3, update_time);
+    sqlite3_bind_text(stmt, 4, job_id, -1, SQLITE_STATIC);
 
     db_rc = sqlite3_step(stmt);
     if (db_rc == SQLITE_DONE) {
@@ -3098,8 +3114,9 @@ dbmgr_db_job_info_update_running_status(const char *job_id, const int64_t runnin
 }
 
 sqc_result_t
-dbmgr_db_job_info_update_preempting_status(const char *job_id, const int64_t update_time) {
-  return s_dbmgr_db_job_info_update_preempting_status(job_id, update_time);
+dbmgr_db_job_info_update_preempting_status(const char *job_id, const uint32_t preempted_count,
+                                           const int64_t update_time) {
+  return s_dbmgr_db_job_info_update_preempting_status(job_id, preempted_count, update_time);
 }
 
 sqc_result_t

@@ -7,6 +7,7 @@
 
 #include <fstream>
 #include <iterator>
+#include <optional>
 
 #include "backends/slurm/slurm_api.hpp"
 #include "backends/slurm/slurm_job.hpp"
@@ -62,9 +63,10 @@ Result<std::string> CompactJson(const std::string& text) {
 }  // namespace
 
 SlurmBackend::SlurmBackend(std::string baseUrl, std::shared_ptr<http::Client> client,
-                           std::shared_ptr<object_store::Store> store, SystemSettings sysSettings)
+                           std::shared_ptr<object_store::Store> store, SystemSettings sysSettings,
+                           std::function<Result<std::string>()> newId)
     : baseUrl_(std::move(baseUrl)), client_(std::move(client)),
-      store_(std::move(store)), sysSettings_(std::move(sysSettings)) {}
+      store_(std::move(store)), sysSettings_(std::move(sysSettings)), newId_(std::move(newId)) {}
 
 Result<std::string> SlurmBackend::Submit(const OperationContext& ctx, const SubmitInput& input) {
     // Slurm accepts only the job JSON
@@ -72,16 +74,58 @@ Result<std::string> SlurmBackend::Submit(const OperationContext& ctx, const Subm
         return MakeError(ErrorCode::kInvalidArgs, kSubmitStage, "circuit_fmt must be JSON");
     }
 
+    // An object storage must be usable by both rex-apis and the job
+    if (sysSettings_.storage && !HasRequiredObjectStorageValues(*sysSettings_.storage)) {
+        return MakeError(ErrorCode::kInvalidArgs, kSubmitStage, "Invalid object storage setting value");
+    }
+
+    // Uploading the input needs an object storage and a store
+    if (sysSettings_.uploadInput && (!sysSettings_.storage || store_ == nullptr)) {
+        return MakeError(ErrorCode::kInvalidArgs, kSubmitStage, "Invalid object storage setting value");
+    }
+
     auto parsedJob = ParseJobJson(sysSettings_, input.qprogram);
     if (!parsedJob) {
         return std::move(parsedJob).error();
     }
 
-    const auto jobEnv = BuildJobEnv(sysSettings_, *parsedJob, input.shots);
+    std::optional<std::string> inputObject;
+    if (sysSettings_.uploadInput) {
+        auto uploaded = UploadInput(*parsedJob);
+        if (!uploaded) {
+            return std::move(uploaded).error();
+        }
+        inputObject = std::move(*uploaded);
+    }
+
+    const auto jobEnv = BuildJobEnv(sysSettings_, *parsedJob, input.shots, inputObject);
 
     return Execute(*client_, SubmitCall(baseUrl_, ctx.credentials, sysSettings_.tokenHeader,
                                         BuildSubmitBody(sysSettings_, jobEnv, sysSettings_.script,
-                                                        parsedJob->resourceReq)));
+                                                        parsedJob->resourceReq, input.account)));
+}
+
+Result<std::string> SlurmBackend::UploadInput(const ParsedJobJson& parsedJob) {
+    auto id = newId_();
+    if (!id) {
+        Error error = MakeError(ErrorCode::kInternal, kSubmitStage, "Failed to upload input");
+        error.detail = ToString(id.error());
+        return error;
+    }
+
+    // The input is left in the storage; it expires by the storage's lifecycle rule
+    std::string objectName = InputObjectName(*id, parsedJob.format);
+
+    auto put = store_->Put(sysSettings_.storage->bucket, objectName, parsedJob.source);
+    if (!put) {
+        // The store error is for logs only
+        Error error = MakeError(ErrorCode::kTransport, kSubmitStage, "Failed to upload input");
+        error.detail = ToString(put.error());
+        return error;
+    }
+
+    REXAPIS_LOG_DEBUG("input uploaded: " + sysSettings_.storage->bucket + "/" + objectName);
+    return objectName;
 }
 
 Result<StatusOut> SlurmBackend::GetStatus(const OperationContext& ctx, const std::string& qcJobId) {
@@ -98,10 +142,13 @@ Result<std::string> SlurmBackend::GetResult(const OperationContext& ctx, const s
     const auto& storage = sysSettings_.storage;
 
     if (!sysSettings_.download) {
+        if (!storage) {
+            return MakeError(ErrorCode::kInvalidArgs, kResultStage, "No object storage for the result location");
+        }
         Json location = Json::Object();
-        location.Set("url", (storage.https ? "https://" : "http://") + storage.host);
-        location.Set("region", storage.region);
-        location.Set("bucket", sysSettings_.bucket);
+        location.Set("url", (storage->connection.https ? "https://" : "http://") + storage->connection.host);
+        location.Set("region", storage->connection.region);
+        location.Set("bucket", storage->bucket);
         location.Set("object", objectName);
         Json out = Json::Object();
         out.Set("storage_location", std::move(location));
@@ -117,12 +164,17 @@ Result<std::string> SlurmBackend::GetResult(const OperationContext& ctx, const s
         }
     }
 
-    if (store_ == nullptr || storage.host.empty() || storage.accessKey.empty() || storage.secretKey.empty()) {
-        return MakeError(ErrorCode::kInvalidArgs, kResultStage, "Invalid MinIO setting value");
+    if (!storage) {
+        // Only the working directory holds results, and the result is not there
+        return MakeError(ErrorCode::kInternal, kResultStage, "Result not found: " + qcJobId);
+    }
+    if (store_ == nullptr || !HasRequiredObjectStorageValues(*storage)) {
+        return MakeError(ErrorCode::kInvalidArgs, kResultStage, "Invalid object storage setting value");
     }
 
-    REXAPIS_LOG_DEBUG("result from object store: " + sysSettings_.bucket + "/" + objectName);
-    auto fetched = store_->Fetch(sysSettings_.bucket, objectName);
+    REXAPIS_LOG_DEBUG("result from object store: " + storage->bucket + "/" + objectName);
+
+    auto fetched = store_->Fetch(storage->bucket, objectName);
     if (!fetched) {
         // The store error is for logs only; the caller sees "Result not found"
         Error error = MakeError(ErrorCode::kInternal, kResultStage, "Result not found: " + qcJobId);

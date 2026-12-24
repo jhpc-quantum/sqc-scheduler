@@ -199,7 +199,7 @@ void test_negative_sched_service_get_backend_info_unsupported_qc_type(void) {
   char *info = NULL;
   char *msg = NULL;
 
-  s_ut_initialize(SQC_RPC_SCHED_QC_TYPE_SLURM_REST);
+  s_ut_initialize(SQC_RPC_SCHED_QC_TYPE_SLURM_REST_SYSTEM_TOKEN);
 
   // qc_type without backend info support
   TEST_ASSERT_EQUAL(SQC_RESULT_UNSUPPORTED,
