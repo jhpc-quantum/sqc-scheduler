@@ -22,6 +22,7 @@ struct Options {
     std::string region;         ///< Region; may be empty.
     std::string accessKey;      ///< Access key.
     std::string secretKey;      ///< Secret key.
+    std::string caCertFile;     ///< PEM file of the only CAs to trust for HTTPS; empty for the default CAs.
 };
 
 ///

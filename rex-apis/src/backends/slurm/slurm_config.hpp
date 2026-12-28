@@ -109,6 +109,9 @@ constexpr const char* kObjectStorageRegion    = "";     ///< Region.
 constexpr const char* kObjectStorageAccessKey = "";     ///< Access key; used by rex-apis and given to the job.
 constexpr const char* kObjectStorageSecretKey = "";     ///< Secret key; used by rex-apis and given to the job.
 constexpr const char* kObjectStorageBucket    = "";     ///< Bucket holding results.
+/// @brief   PEM file of a private CA on the machine running rex-apis; empty for a storage with a public CA.
+/// @details rex-apis trusts only this file, and the job gets its content as SQC_OBJECT_STORAGE_CA_CERT.
+constexpr const char* kObjectStorageCaCertFile = "";
 
 }  // namespace rexapis::slurm::roquo
 

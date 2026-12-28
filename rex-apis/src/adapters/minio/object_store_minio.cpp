@@ -34,6 +34,9 @@ public:
             minio::s3::BaseUrl baseUrl(options_.host, options_.https, options_.region);
             minio::creds::StaticProvider provider(options_.accessKey, options_.secretKey);
             minio::s3::Client client(baseUrl, &provider);
+            if (!options_.caCertFile.empty()) {
+                client.SetSslCertFile(options_.caCertFile);
+            }
 
             std::string content;
             minio::s3::GetObjectArgs args;
@@ -61,6 +64,9 @@ public:
             minio::s3::BaseUrl baseUrl(options_.host, options_.https, options_.region);
             minio::creds::StaticProvider provider(options_.accessKey, options_.secretKey);
             minio::s3::Client client(baseUrl, &provider);
+            if (!options_.caCertFile.empty()) {
+                client.SetSslCertFile(options_.caCertFile);
+            }
 
             std::istringstream stream(content);
             // Part size 0 lets minio-cpp choose it; small objects go in a single PUT

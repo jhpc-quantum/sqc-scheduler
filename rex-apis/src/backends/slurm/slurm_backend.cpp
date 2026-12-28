@@ -44,6 +44,32 @@ bool ReadFile(const std::string& path, std::string& content) {
 }
 
 ///
+/// @brief   Read the CA certificates given to the job.
+///
+/// @param[in]     path       A PEM file.
+///
+/// @return  File content, or ErrorCode::kInvalidArgs with the submit stage if the file cannot be read,
+///          has no certificate, or has a private key (which must not be sent to the job).
+///
+Result<std::string> ReadCaCert(const std::string& path) {
+    std::string content;
+    std::string reason;
+    if (!ReadFile(path, content)) {
+        reason = "cannot read";
+    } else if (content.find("-----BEGIN CERTIFICATE-----") == std::string::npos) {
+        reason = "no PEM certificate in";
+    } else if (content.find("PRIVATE KEY-----") != std::string::npos) {
+        reason = "private key found in";
+    } else {
+        return content;
+    }
+    // The path is for logs only
+    Error error = MakeError(ErrorCode::kInvalidArgs, kSubmitStage, "Invalid object storage setting value");
+    error.detail = reason + " the CA certificate file: " + path;
+    return error;
+}
+
+///
 /// @brief   Re-serialize result JSON in compact form.
 ///
 /// @param[in]     text       Result JSON text.
@@ -89,6 +115,16 @@ Result<std::string> SlurmBackend::Submit(const OperationContext& ctx, const Subm
         return std::move(parsedJob).error();
     }
 
+    // Read for every job, so that the file can be replaced without a restart
+    std::string caCert;
+    if (sysSettings_.storage && !sysSettings_.storage->connection.caCertFile.empty()) {
+        auto content = ReadCaCert(sysSettings_.storage->connection.caCertFile);
+        if (!content) {
+            return std::move(content).error();
+        }
+        caCert = std::move(*content);
+    }
+
     std::optional<std::string> inputObject;
     if (sysSettings_.uploadInput) {
         auto uploaded = UploadInput(*parsedJob);
@@ -98,7 +134,7 @@ Result<std::string> SlurmBackend::Submit(const OperationContext& ctx, const Subm
         inputObject = std::move(*uploaded);
     }
 
-    const auto jobEnv = BuildJobEnv(sysSettings_, *parsedJob, input.shots, inputObject);
+    const auto jobEnv = BuildJobEnv(sysSettings_, *parsedJob, input.shots, inputObject, caCert);
 
     return Execute(*client_, SubmitCall(baseUrl_, ctx.credentials, sysSettings_.tokenHeader,
                                         BuildSubmitBody(sysSettings_, jobEnv, sysSettings_.script,

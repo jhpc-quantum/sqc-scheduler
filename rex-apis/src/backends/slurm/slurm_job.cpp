@@ -227,7 +227,8 @@ std::string InputObjectName(const std::string& id, const std::string& format) {
 }
 
 std::vector<std::string> BuildJobEnv(const SystemSettings& sysSettings, const ParsedJobJson& parsedJob,
-                                     std::uint32_t shots, const std::optional<std::string>& inputObject) {
+                                     std::uint32_t shots, const std::optional<std::string>& inputObject,
+                                     const std::string& caCert) {
     std::vector<std::string> env = {
         "SQC_FORMAT=" + parsedJob.format,
         "SQC_SHOTS=" + std::to_string(shots),
@@ -248,6 +249,9 @@ std::vector<std::string> BuildJobEnv(const SystemSettings& sysSettings, const Pa
     // The job uses the same keys as rex-apis
     env.push_back("SQC_OBJECT_STORAGE_ACCESS_KEY=" + conn.accessKey);
     env.push_back("SQC_OBJECT_STORAGE_SECRET_KEY=" + conn.secretKey);
+    if (!caCert.empty()) {
+        env.push_back("SQC_OBJECT_STORAGE_CA_CERT=" + caCert);
+    }
 
     return env;
 }

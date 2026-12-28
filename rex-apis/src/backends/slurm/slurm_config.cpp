@@ -71,7 +71,8 @@ SystemSettings RoquoSettings() {
     if (roquo::kUseObjectStorage) {
         ObjectStorageSettings storage;
         storage.connection = {roquo::kObjectStorageHost, roquo::kObjectStorageHttps, roquo::kObjectStorageRegion,
-                              roquo::kObjectStorageAccessKey, roquo::kObjectStorageSecretKey};
+                              roquo::kObjectStorageAccessKey, roquo::kObjectStorageSecretKey,
+                              roquo::kObjectStorageCaCertFile};
         storage.bucket = roquo::kObjectStorageBucket;
         sysSettings.storage = std::move(storage);
     }
