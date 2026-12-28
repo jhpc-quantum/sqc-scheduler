@@ -213,6 +213,22 @@ TEST(SlurmJobTest, BuildJobEnvWithInputObject) {
               env);
 }
 
+TEST(SlurmJobTest, BuildJobEnvWithCaCert) {
+    SystemSettings sysSettings;
+    sysSettings.storage = ObjectStorageSettings{{"minio:9000", true, "r", "AK", "SK"}, "results"};
+    ParsedJobJson parsedJob{"qasm", "Q", ResourceRequest{}};
+    const std::string caCert = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+
+    std::vector<std::string> env = BuildJobEnv(sysSettings, parsedJob, 5, std::nullopt, caCert);
+
+    ASSERT_EQ(9u, env.size());
+    ASSERT_EQ("SQC_OBJECT_STORAGE_CA_CERT=" + caCert, env.back());
+
+    // Not given to a job without an object storage
+    sysSettings.storage.reset();
+    ASSERT_EQ(3u, BuildJobEnv(sysSettings, parsedJob, 5, std::nullopt, caCert).size());
+}
+
 TEST(SlurmJobTest, InputObjectName) {
     ASSERT_EQ("inputs/abc.qcx", InputObjectName("abc", "qcx"));
 }

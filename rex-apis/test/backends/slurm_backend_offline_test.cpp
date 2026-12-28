@@ -1231,6 +1231,7 @@ TEST(SlurmConfigTest, RoquoSettingsUseObjectStorageConstants) {
     ASSERT_EQ(roquo::kObjectStorageAccessKey, sysSettings.storage->connection.accessKey);
     ASSERT_EQ(roquo::kObjectStorageSecretKey, sysSettings.storage->connection.secretKey);
     ASSERT_EQ(roquo::kObjectStorageBucket, sysSettings.storage->bucket);
+    ASSERT_EQ(roquo::kObjectStorageCaCertFile, sysSettings.storage->connection.caCertFile);
 }
 
 TEST(SlurmConfigTest, HasRequiredObjectStorageValues) {
@@ -1402,6 +1403,56 @@ TEST_F(SlurmBackendOfflineTest, SubmitUploadsInputWithGeneratedId) {
     const std::string env = body->Get("job")->Get("environment")->Dump();
     ASSERT_NE(std::string::npos, env.find("\"SQC_INPUT_OBJECT=" + puts[0].object + "\""));
     ASSERT_EQ(std::string::npos, env.find("SQC_SOURCE="));
+}
+
+TEST_F(SlurmBackendOfflineTest, SubmitSendsCaCert) {
+    const auto caFile = workDir_ / "ca.pem";
+    sysSettings_.storage->connection.caCertFile = caFile.string();
+    SlurmBackend backend = Backend();
+
+    // The file is read for every job, so the second job gets the replaced content
+    for (const std::string body : {"AAAA", "BBBB"}) {
+        const std::string pem = "-----BEGIN CERTIFICATE-----\n" + body + "\n-----END CERTIFICATE-----\n";
+        std::ofstream(caFile) << pem;
+        client_->Push(200, R"({"job_id": 333})");
+
+        auto r = backend.Submit(ctx_, Input("OPENQASM 2.0;", 10));
+
+        ASSERT_TRUE(r.ok()) << rexapis::ToString(r.error());
+        auto request = Json::Parse(client_->Requests().back().body);
+        auto env = request->Get("job")->Get("environment");
+        ASSERT_EQ("SQC_OBJECT_STORAGE_CA_CERT=" + pem, *env->At(env->Size() - 1)->AsString());
+    }
+}
+
+TEST_F(SlurmBackendOfflineTest, test_negative_SubmitInvalidCaCertFile) {
+    const std::string cert = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+    const auto caFile = workDir_ / "ca.pem";
+    sysSettings_.uploadInput = true;
+    sysSettings_.storage->connection.caCertFile = caFile.string();
+
+    // {content (std::nullopt for no file), start of the detail}
+    const std::vector<std::pair<std::optional<std::string>, std::string>> cases = {
+        {std::nullopt, "cannot read"},
+        {"", "no PEM certificate in"},
+        {"junk", "no PEM certificate in"},
+        {cert + "-----BEGIN PRIVATE KEY-----\nSECRET\n", "private key found in"},
+    };
+    for (const auto& [content, reason] : cases) {
+        std::filesystem::remove(caFile);
+        if (content) {
+            std::ofstream(caFile) << *content;
+        }
+
+        auto r = Backend().Submit(ctx_, Input("OPENQASM 2.0;", 10));
+
+        ASSERT_FALSE(r.ok()) << reason;
+        ASSERT_EQ(ErrorCode::kInvalidArgs, r.error().code);
+        ASSERT_EQ("[submit] Invalid object storage setting value", rexapis::ToString(r.error()));
+        ASSERT_EQ(reason + " the CA certificate file: " + caFile.string(), r.error().detail);
+        ASSERT_TRUE(store_->Puts().empty());
+        ASSERT_TRUE(client_->Requests().empty());
+    }
 }
 
 TEST_F(SlurmBackendOfflineTest, test_negative_SubmitNotSentWhenUploadFails) {

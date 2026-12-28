@@ -61,18 +61,21 @@ std::string InputObjectName(const std::string& id, const std::string& format);
 /// @param[in]     parsedJob    A parsed job.
 /// @param[in]     shots        Number of shots.
 /// @param[in]     inputObject  Object name of the uploaded input, or std::nullopt to pass the source itself.
+/// @param[in]     caCert       CA certificates in PEM for the object storage, or empty for the default CAs.
 ///
 /// @return  "NAME=value" in this order: SQC_FORMAT, SQC_SHOTS, SQC_INPUT_OBJECT if inputObject is set
 ///          (else SQC_SOURCE), and if sysSettings.storage is set, SQC_OBJECT_STORAGE_ENDPOINT
 ///          ("http(s)://host:port"), SQC_OBJECT_STORAGE_REGION, SQC_OBJECT_STORAGE_BUCKET,
-///          SQC_OBJECT_STORAGE_ACCESS_KEY and SQC_OBJECT_STORAGE_SECRET_KEY.
+///          SQC_OBJECT_STORAGE_ACCESS_KEY, SQC_OBJECT_STORAGE_SECRET_KEY, and
+///          SQC_OBJECT_STORAGE_CA_CERT if caCert is not empty.
 ///          The values are not checked; see HasRequiredObjectStorageValues().
 ///
 /// @note    The result holds credentials; do not log it.
 ///
 std::vector<std::string> BuildJobEnv(const SystemSettings& sysSettings, const ParsedJobJson& parsedJob,
                                      std::uint32_t shots,
-                                     const std::optional<std::string>& inputObject = std::nullopt);
+                                     const std::optional<std::string>& inputObject = std::nullopt,
+                                     const std::string& caCert = "");
 
 }  // namespace rexapis::slurm
 
